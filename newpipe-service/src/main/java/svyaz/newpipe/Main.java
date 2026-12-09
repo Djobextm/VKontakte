@@ -8,6 +8,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
+import org.schabi.newpipe.extractor.kiosk.KioskInfo;
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler;
 import org.schabi.newpipe.extractor.search.SearchInfo;
 import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudService;
@@ -103,6 +104,7 @@ public final class Main {
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/health", Main::handleHealth);
         server.createContext("/sc/search", Main::handleSearch);
+        server.createContext("/sc/charts", Main::handleCharts);
         server.createContext("/sc/stream", Main::handleStream);
         server.start();
         System.out.println("newpipe-service: NewPipeExtractor " + VERSION + ", порт " + port);
@@ -128,24 +130,43 @@ public final class Main {
             final SearchQueryHandler searchQuery = ServiceHolder.SERVICE.getSearchQHFactory()
                     .fromQuery(query, Collections.singletonList("tracks"), "");
             final SearchInfo info = SearchInfo.getInfo(ServiceHolder.SERVICE, searchQuery);
-
-            final List<String> items = new ArrayList<>();
-            for (final InfoItem item : info.getRelatedItems()) {
-                if (!(item instanceof StreamInfoItem) || items.size() >= limit) {
-                    continue;
-                }
-                final StreamInfoItem track = (StreamInfoItem) item;
-                items.add("{\"title\":" + str(track.getName())
-                        + ",\"artist\":" + str(track.getUploaderName())
-                        + ",\"duration\":" + track.getDuration()
-                        + ",\"cover\":" + str(firstThumbnail(track))
-                        + ",\"url\":" + str(track.getUrl())
-                        + "}");
-            }
-            respond(exchange, 200, "{\"items\":[" + String.join(",", items) + "]}");
+            respondTracks(exchange, info.getRelatedItems(), limit);
         } catch (final Exception e) {
             respond(exchange, 502, "{\"error\":" + str(rootMessage(e)) + "}");
         }
+    }
+
+    /** Главный каталог музыки — популярные треки (чарты) через NewPipeExtractor. */
+    private static void handleCharts(final HttpExchange exchange) throws IOException {
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            respond(exchange, 405, "{\"error\":\"Метод не поддерживается\"}");
+            return;
+        }
+        final int limit = clamp(parseInt(queryParams(exchange).get("limit"), 30), 1, 50);
+        try {
+            final KioskInfo info = KioskInfo.getInfo("https://soundcloud.com/charts/top");
+            respondTracks(exchange, info.getRelatedItems(), limit);
+        } catch (final Exception e) {
+            respond(exchange, 502, "{\"error\":" + str(rootMessage(e)) + "}");
+        }
+    }
+
+    private static void respondTracks(final HttpExchange exchange, final List<? extends InfoItem> related, final int limit)
+            throws IOException {
+        final List<String> items = new ArrayList<>();
+        for (final InfoItem item : related) {
+            if (!(item instanceof StreamInfoItem) || items.size() >= limit) {
+                continue;
+            }
+            final StreamInfoItem track = (StreamInfoItem) item;
+            items.add("{\"title\":" + str(track.getName())
+                    + ",\"artist\":" + str(track.getUploaderName())
+                    + ",\"duration\":" + track.getDuration()
+                    + ",\"cover\":" + str(firstThumbnail(track))
+                    + ",\"url\":" + str(track.getUrl())
+                    + "}");
+        }
+        respond(exchange, 200, "{\"items\":[" + String.join(",", items) + "]}");
     }
 
     private static void handleStream(final HttpExchange exchange) throws IOException {

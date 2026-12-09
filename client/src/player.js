@@ -35,7 +35,7 @@ async function attachSource(track) {
   let isHls = false;
   if (isSoundCloudUrl(url)) {
     try {
-      const r = await fetch(`/api/music/soundcloud/stream?url=${encodeURIComponent(url)}`);
+      const r = await fetch(`/api/music/stream?url=${encodeURIComponent(url)}`);
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || 'Не удалось получить поток');
       if (token !== playToken) return;

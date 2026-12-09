@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { api } from '../api';
 import { usePlayer, play, useAudioDuration } from '../player';
-import { IconHeart, IconPlay, IconPause, IconPlus, IconCheck, IconTrash, IconNote, Equalizer } from '../components/icons';
+import { IconHeart, IconPlay, IconPause, IconPlus, IconTrash, IconNote, Equalizer } from '../components/icons';
 
 function fmt(t) {
   if (!t || !isFinite(t)) return '';
@@ -60,23 +60,20 @@ function TrackRow({ track, queue, current, playing, onPlay, actions, showDuratio
 // ---------- Музыка как в VK ----------
 export default function Music() {
   const { track: current, playing } = usePlayer();
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState(null); // null — вся музыка, 'mine', 'liked'
   const [q, setQ] = useState('');
   const [audios, setAudios] = useState([]);
-  const [catalog, setCatalog] = useState([]);
+  const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [scResults, setScResults] = useState([]);
-  const [scLoading, setScLoading] = useState(false);
-  const [scError, setScError] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      const [a, c] = await Promise.all([api('/api/audios'), api('/api/audios/catalog')]);
-      setAudios(a);
-      setCatalog(c);
+      setAudios(await api('/api/audios'));
     } catch (e) {}
     setLoading(false);
   };
@@ -84,30 +81,27 @@ export default function Music() {
   useEffect(() => { load(); }, []);
 
   useEffect(() => {
-    if (tab !== 'sc') return undefined;
+    if (tab) return undefined;
     const query = q.trim();
-    if (!query) {
-      setScResults([]);
-      setScError('');
-      return undefined;
-    }
-    setScLoading(true);
+    setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await api(`/api/music/soundcloud/search?q=${encodeURIComponent(query)}&limit=30`);
-        setScResults((data.items || []).map((t) => ({ ...t, sc: true })));
-        setScError('');
+        const data = query
+          ? await api(`/api/music/search?q=${encodeURIComponent(query)}&limit=30`)
+          : await api('/api/music/charts?limit=30');
+        setResults((data.items || []).map((t) => ({ ...t, dbId: null })));
+        setError('');
       } catch (e) {
-        setScResults([]);
-        setScError(e.message || 'Не удалось выполнить поиск');
+        setResults([]);
+        setError(e.message || 'Не удалось загрузить музыку');
       }
-      setScLoading(false);
-    }, 400);
+      setSearching(false);
+    }, query ? 400 : 0);
     return () => clearTimeout(timer);
   }, [tab, q]);
 
   const onPlay = (t, queue) => {
-    play({ ...t, id: t.id, url: t.url, dbId: t.catalog || t.sc ? null : t.id }, queue);
+    play({ ...t, id: t.id, url: t.url, dbId: t.dbId != null ? t.dbId : null }, queue);
   };
 
   const like = async (id) => {
@@ -122,7 +116,7 @@ export default function Music() {
       await api('/api/audios/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, genre: t.genre || (t.sc ? 'SoundCloud' : ''), duration: t.duration || 0 }),
+        body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, duration: t.duration || 0 }),
       });
       load();
     } catch (e) {}
@@ -156,8 +150,26 @@ export default function Music() {
   const filter = (list) =>
     ql ? list.filter((t) => (t.title || '').toLowerCase().includes(ql) || (t.artist || '').toLowerCase().includes(ql)) : list;
 
-  const shown = tab === 'all' ? filter(catalog) : tab === 'mine' ? filter(mine) : tab === 'sc' ? scResults : filter(liked);
-  const shownQueue = shown.map((t) => ({ ...t, id: t.id, url: t.url, dbId: t.catalog || t.sc ? null : t.id }));
+  const shown = tab === 'mine' ? filter(mine) : tab === 'liked' ? filter(liked) : results;
+  const shownQueue = shown.map((t) => ({ ...t, dbId: t.dbId != null ? t.dbId : null }));
+
+  const trackActions = (tr) =>
+    tr.dbId != null ? (
+      <>
+        <button
+          className={'track-act' + (tr.liked ? ' track-act--liked' : '')}
+          title="Мне нравится"
+          onClick={() => like(tr.id)}
+        >
+          <IconHeart liked={tr.liked} />
+        </button>
+        {tr.mine && (
+          <button className="track-act" title="Удалить" onClick={() => remove(tr.id)}><IconTrash /></button>
+        )}
+      </>
+    ) : (
+      <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
+    );
 
   return (
     <div className="music-page">
@@ -171,44 +183,28 @@ export default function Music() {
         />
       </div>
       <div className="music-tabs">
-        <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>Моя музыка</button>
-        <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>Каталог</button>
-        <button className={tab === 'sc' ? 'active' : ''} onClick={() => setTab('sc')}>SoundCloud</button>
-        <button className={tab === 'liked' ? 'active' : ''} onClick={() => setTab('liked')}>Понравившиеся</button>
+        <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab(tab === 'mine' ? null : 'mine')}>
+          Моя музыка
+        </button>
+        <button className={tab === 'liked' ? 'active' : ''} onClick={() => setTab(tab === 'liked' ? null : 'liked')}>
+          Понравившиеся
+        </button>
         <label className="music-upload-btn">
           {uploading ? 'Загрузка…' : 'Добавить музыку'}
           <input ref={fileRef} type="file" accept="audio/*" hidden onChange={upload} />
         </label>
       </div>
-      {loading ? (
+      {loading || (searching && !tab) ? (
         <div className="empty">Загрузка…</div>
-      ) : tab === 'sc' ? (
-        scLoading ? (
-          <div className="empty">Поиск в SoundCloud…</div>
-        ) : scError ? (
-          <div className="empty">{scError}</div>
-        ) : shown.length === 0 ? (
-          <div className="empty">Введите запрос, чтобы найти треки в SoundCloud.</div>
-        ) : (
-          <div className="music-list">
-            {shown.map((t) => (
-              <TrackRow
-                key={t.id}
-                track={t}
-                queue={shownQueue}
-                current={current}
-                playing={playing}
-                onPlay={(tr) => onPlay(tr, shownQueue)}
-                actions={(tr) => (
-                  <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
-                )}
-              />
-            ))}
-          </div>
-        )
+      ) : error && !tab ? (
+        <div className="empty">{error}</div>
       ) : shown.length === 0 ? (
         <div className="empty">
-          {tab === 'mine' ? 'В вашей музыке пока пусто. Добавьте треки из каталога.' : 'Ничего не найдено.'}
+          {tab === 'mine'
+            ? 'В вашей музыке пока пусто. Найдите треки через поиск и добавьте их.'
+            : tab === 'liked'
+            ? 'Понравившихся треков пока нет.'
+            : 'Ничего не найдено.'}
         </div>
       ) : (
         <div className="music-list">
@@ -220,26 +216,7 @@ export default function Music() {
               current={current}
               playing={playing}
               onPlay={(tr) => onPlay(tr, shownQueue)}
-              actions={(tr) => (
-                <>
-                  {!tr.catalog && (
-                    <button
-                      className={'track-act' + (tr.liked ? ' track-act--liked' : '')}
-                      title="Мне нравится"
-                      onClick={() => like(tr.id)}
-                    >
-                      <IconHeart liked={tr.liked} />
-                    </button>
-                  )}
-                  {tr.catalog && !tr.addedInMine && (
-                    <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
-                  )}
-                  {tr.catalog && tr.addedInMine && <span className="track-act track-act--added" title="У вас в музыке"><IconCheck /></span>}
-                  {!tr.catalog && tr.mine && (
-                    <button className="track-act" title="Удалить" onClick={() => remove(tr.id)}><IconTrash /></button>
-                  )}
-                </>
-              )}
+              actions={trackActions}
             />
           ))}
         </div>

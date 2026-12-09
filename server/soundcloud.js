@@ -62,9 +62,8 @@ async function npGet(endpoint, params) {
   return data;
 }
 
-async function search(q, limit = 20) {
-  const data = await npGet('/sc/search', { q, limit });
-  return (data.items || []).map((item, i) => ({
+function mapTracks(items) {
+  return (items || []).map((item, i) => ({
     id: `sc-${i}-${item.url}`,
     source: 'soundcloud',
     title: item.title || 'Без названия',
@@ -73,6 +72,17 @@ async function search(q, limit = 20) {
     cover: item.cover || '',
     url: item.url,
   }));
+}
+
+async function search(q, limit = 20) {
+  const data = await npGet('/sc/search', { q, limit });
+  return mapTracks(data.items);
+}
+
+// Главная лента музыки — популярные треки по чартам.
+async function charts(limit = 30) {
+  const data = await npGet('/sc/charts', { limit });
+  return mapTracks(data.items);
 }
 
 // Выбор лучшего потока: сначала прямой (progressive), затем HLS с максимальным битрейтом.
@@ -115,7 +125,7 @@ function isAllowedHost(rawUrl) {
   }
 }
 
-const PROXY_PATH = '/api/music/soundcloud/hls?u=';
+const PROXY_PATH = '/api/music/hls?u=';
 
 function wrapProxy(url) {
   return `${PROXY_PATH}${encodeURIComponent(url)}`;
@@ -165,4 +175,4 @@ async function proxyHls(rawUrl, range) {
   return { status: upstream.status, headers: baseHeaders, body };
 }
 
-module.exports = { search, resolve, proxyHls, isSoundCloudTrackUrl: (u) => SC_URL_RE.test(u || '') };
+module.exports = { search, charts, resolve, proxyHls, isSoundCloudTrackUrl: (u) => SC_URL_RE.test(u || '') };
