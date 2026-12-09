@@ -5,9 +5,13 @@ import { connectSocket, getSocket } from '../socket';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Verified from '../components/Verified';
+import { IconLock, IconPin, IconBell, IconBellOff, IconHeart, IconReply, IconForward, IconEdit, IconTrash, IconSmile, IconAttach, IconMic, IconSend, IconDoc } from '../components/icons';
+import { getConvKey, encryptText, decryptText, hasKeys } from '../crypto';
 
 const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
 const EMOJIS = ['😀', '😂', '😍', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '🔥', '🎉', '❤️', '💔', '😊', '😴', '🤗', '🤝', '✌️', '💪', '🎁', '☕', '🚀', '⭐', '🐱', '🐶', '🍕', '⚽', '❄️', '☀️', '🌙', '💯'];
+
+const ENC_PLACEHOLDER = 'Зашифрованное сообщение';
 
 const uploadFile = async (field, file) => {
   const fd = new FormData();
@@ -38,6 +42,8 @@ export default function Messages() {
   const [recording, setRecording] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [searchResults, setSearchResults] = useState(null);
+  const [previews, setPreviews] = useState({});
+  const [view, setView] = useState([]);
   const endRef = useRef(null);
   const recorderRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -75,11 +81,71 @@ export default function Messages() {
 
   const conv = conversations.find((c) => String(c.id) === id);
 
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const key = conv ? await getConvKey(conv, me.id) : null;
+      const decrypted = await Promise.all(
+        messages.map(async (m) => {
+          if (!m.encrypted || !m.iv) return { ...m, text: m.text || '', _plain: m.text || '' };
+          if (!key) return { ...m, text: ENC_PLACEHOLDER, _plain: null };
+          const pt = await decryptText(key, m.text, m.iv);
+          return { ...m, text: pt ?? ENC_PLACEHOLDER, _plain: pt ?? null };
+        })
+      );
+      const withFwd = await Promise.all(
+        decrypted.map(async (m) => {
+          if (m.forwarded && m.forwarded.iv && key) {
+            const pt = await decryptText(key, m.forwarded.text, m.forwarded.iv);
+            return { ...m, forwarded: { ...m.forwarded, text: pt ?? ENC_PLACEHOLDER } };
+          }
+          return m;
+        })
+      );
+      const result = await Promise.all(
+        withFwd.map(async (m) => {
+          if (m.replyTo && m.replyTo.iv && key) {
+            const pt = await decryptText(key, m.replyTo.text, m.replyTo.iv);
+            return { ...m, replyTo: { ...m.replyTo, text: pt ?? ENC_PLACEHOLDER } };
+          }
+          return m;
+        })
+      );
+      if (alive) setView(result);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [messages, conv, me.id]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const out = {};
+      for (const c of conversations) {
+        const lm = c.lastMessage;
+        if (!lm || !lm.encrypted || !lm.iv || previews[c.id] !== undefined) continue;
+        const key = await getConvKey(c, me.id);
+        out[c.id] = key ? (await decryptText(key, lm.text, lm.iv)) || ENC_PLACEHOLDER : ENC_PLACEHOLDER;
+      }
+      if (alive && Object.keys(out).length) setPreviews((p) => ({ ...p, ...out }));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [conversations]);
+
   const send = async (e) => {
     e.preventDefault();
     if (!id) return;
     if (editing) {
-      await api(`/messages/${editing}`, { method: 'PUT', body: { text } });
+      const key = conv ? await getConvKey(conv, me.id) : null;
+      if (key) {
+        const ct = await encryptText(key, text);
+        await api(`/messages/${editing}`, { method: 'PUT', body: { ...ct, encrypted: true } });
+      } else {
+        await api(`/messages/${editing}`, { method: 'PUT', body: { text } });
+      }
       setEditing(null);
       setText('');
       return;
@@ -96,16 +162,27 @@ export default function Messages() {
         }
       }
     }
+    const key = conv ? await getConvKey(conv, me.id) : null;
+    let bodyText = text;
+    let iv = null;
+    let encrypted = false;
+    if (key && text) {
+      const ct = await encryptText(key, text);
+      bodyText = ct.text;
+      iv = ct.iv;
+      encrypted = true;
+    }
+    let fwd = null;
+    if (forwarding) {
+      fwd = { authorId: forwarding.authorId, text: forwarding.text || '', createdAt: forwarding.createdAt, attachments: forwarding.attachments };
+      if (key && fwd.text) {
+        const ct = await encryptText(key, fwd.text);
+        fwd = { ...fwd, text: ct.text, iv: ct.iv };
+      }
+    }
     await api(`/conversations/${id}/messages`, {
       method: 'POST',
-      body: {
-        text,
-        attachments,
-        replyTo: replyTo?.id || null,
-        forwarded: forwarding
-          ? { authorId: forwarding.authorId, text: forwarding.text, createdAt: forwarding.createdAt, attachments: forwarding.attachments }
-          : null,
-      },
+      body: { text: bodyText, iv, encrypted, attachments, replyTo: replyTo?.id || null, forwarded: fwd },
     });
     setText('');
     setFiles([]);
@@ -226,11 +303,15 @@ export default function Messages() {
               <Avatar user={{ avatar: c.avatar, fullName: c.title }} size={48} isCommunity={c.type === 'group'} />
               <div className="dialog__info">
                 <div className="dialog__name">
-                  <span>{c.pinned ? '📌 ' : ''}{c.muted ? '🔇 ' : ''}{c.title}</span>
+                  <span>{c.pinned && <IconPin size={12} />}{c.muted && <IconBellOff size={12} />}{c.title}</span>
                   {c.lastMessage && <time>{timeAgo(c.lastMessage.createdAt)}</time>}
                 </div>
                 <div className="dialog__preview">
-                  {c.lastMessage ? `${c.lastMessage.authorId === me.id ? 'Вы: ' : c.type === 'group' ? c.lastMessage.author?.firstName + ': ' : ''}${c.lastMessage.text || 'Вложение'}` : 'Нет сообщений'}
+                  {c.lastMessage
+                    ? `${c.lastMessage.authorId === me.id ? 'Вы: ' : c.type === 'group' ? c.lastMessage.author?.firstName + ': ' : ''}${
+                        c.lastMessage.encrypted ? previews[c.id] ?? ENC_PLACEHOLDER : c.lastMessage.text || 'Вложение'
+                      }`
+                    : 'Нет сообщений'}
                 </div>
               </div>
               {c.unread > 0 && <span className="dialog__unread">{c.unread}</span>}
@@ -250,21 +331,21 @@ export default function Messages() {
               <div className="chat__header">
                 <Avatar user={{ avatar: conv.avatar, fullName: conv.title }} size={40} isCommunity={conv.type === 'group'} />
                 <div>
-                  <strong>{conv.title}</strong>
+                  <strong>{conv.title}{hasKeys() && <IconLock size={12} className="chat__lock" />}</strong>
                   <div className="muted" style={{ fontSize: 12.5 }}>
                     {conv.type === 'group' ? `Участников: ${conv.members.length}` : conv.members.find((m) => m.id !== me.id)?.isOnline ? 'онлайн' : 'не в сети'}
                   </div>
                 </div>
                 <span className="spacer" />
                 <button className="post__action" onClick={() => toggleSetting('pinned')} title="Закрепить диалог">
-                  {conv.pinned ? '📌' : '📍'}
+                  <IconPin size={15} />
                 </button>
                 <button className="post__action" onClick={() => toggleSetting('muted')} title="Без звука">
-                  {conv.muted ? '🔔' : '🔕'}
+                  {conv.muted ? <IconBellOff size={15} /> : <IconBell size={15} />}
                 </button>
               </div>
               <div className="chat__messages">
-                {messages.map((m) => (
+                {view.map((m) => (
                   <div key={m.id} className={`msg${m.authorId === me.id ? ' mine' : ''}`}>
                     {conv.type === 'group' && m.authorId !== me.id && <Avatar user={m.author} size={32} />}
                     <div>
@@ -288,11 +369,11 @@ export default function Messages() {
                           <div className="msg__attachments">
                             {m.attachments.map((a, i) =>
                               a.type === 'voice' ? (
-                                <div key={i} className="msg__voice">🎤 <audio src={a.url} controls /></div>
+                                <div key={i} className="msg__voice" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconMic size={14} /> <audio src={a.url} controls /></div>
                               ) : a.type === 'video' ? (
                                 <video key={i} src={a.url} controls />
                               ) : a.type === 'doc' ? (
-                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="doc-link">📄 {a.title || 'Документ'}</a>
+                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="doc-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconDoc size={14} /> {a.title || 'Документ'}</a>
                               ) : (
                                 <img key={i} src={a.url} alt="" />
                               )
@@ -309,13 +390,14 @@ export default function Messages() {
                       </div>
                       <div className="msg__meta">
                         <span>{formatTime(m.createdAt)}{m.edited ? ' · изменено' : ''}</span>
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => react(m.id, '❤️')} title="Реакция">❤️</button>
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setReplyTo(m)} title="Ответить">↪</button>
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setForwarding(m)} title="Переслать">➦</button>
+                        {m.encrypted && <IconLock size={11} className="msg__lock" />}
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => react(m.id, '❤️')} title="Реакция"><IconHeart size={13} /></button>
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setReplyTo(m)} title="Ответить"><IconReply size={13} /></button>
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setForwarding(m)} title="Переслать"><IconForward size={13} /></button>
                         {m.authorId === me.id && (
                           <>
-                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => { setEditing(m.id); setText(m.text); }}>✏️</button>
-                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => deleteMsg(m.id)}>🗑</button>
+                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => { setEditing(m.id); setText(m._plain ?? ''); }} title="Изменить"><IconEdit size={13} /></button>
+                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => deleteMsg(m.id)} title="Удалить"><IconTrash size={13} /></button>
                           </>
                         )}
                       </div>
@@ -338,7 +420,7 @@ export default function Messages() {
                 </div>
               )}
               <form className="chat__input" onSubmit={send} style={{ position: 'relative' }}>
-                <button type="button" className="header__iconbtn" onClick={() => setEmojiOpen((v) => !v)} title="Эмодзи">😀</button>
+                <button type="button" className="header__iconbtn" onClick={() => setEmojiOpen((v) => !v)} title="Эмодзи"><IconSmile size={20} /></button>
                 {emojiOpen && (
                   <div className="emoji-picker">
                     {EMOJIS.map((em) => (
@@ -347,7 +429,7 @@ export default function Messages() {
                   </div>
                 )}
                 <label className="header__iconbtn" style={{ cursor: 'pointer' }} title="Прикрепить файл или фото">
-                  📎
+                  <IconAttach size={20} />
                   <input ref={fileInputRef} type="file" multiple hidden accept="image/*,video/*,.pdf,.doc,.docx,.zip,.txt" onChange={(e) => setFiles([...e.target.files])} />
                 </label>
                 {recording ? (
@@ -355,7 +437,7 @@ export default function Messages() {
                     <span className="rec-dot">●</span> Отправить голосовое
                   </button>
                 ) : (
-                  <button type="button" className="header__iconbtn" onClick={startRecording} title="Голосовое сообщение">🎤</button>
+                  <button type="button" className="header__iconbtn" onClick={startRecording} title="Голосовое сообщение"><IconMic size={20} /></button>
                 )}
                 <textarea
                   placeholder="Написать сообщение…"
@@ -368,7 +450,7 @@ export default function Messages() {
                   }}
                   onKeyDown={onType}
                 />
-                <button className="btn" disabled={!text.trim() && files.length === 0 && !forwarding}>➤</button>
+                <button className="btn" disabled={!text.trim() && files.length === 0 && !forwarding}><IconSend size={16} /></button>
               </form>
               {files.length > 0 && (
                 <div className="chat__notice">

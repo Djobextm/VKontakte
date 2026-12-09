@@ -4,15 +4,16 @@ import { api, timeAgo } from '../api';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Verified from '../components/Verified';
+import { IconUser, IconShield, IconDesktop, IconClock, IconBell, IconCard, IconApps, IconDoor, IconBack } from '../components/icons';
 
 const MENU = [
-  { id: 'profile', label: 'Профиль', icon: '👤' },
-  { id: 'security', label: 'Безопасность и вход', icon: '🛡️' },
-  { id: 'sessions', label: 'Сессии и устройства', icon: '📱' },
-  { id: 'history', label: 'История активности', icon: '🕘' },
-  { id: 'notifications', label: 'Уведомления', icon: '🔔' },
-  { id: 'payments', label: 'Платежи и переводы', icon: '💳' },
-  { id: 'apps', label: 'Сервисы и сайты', icon: '🧩' },
+  { id: 'profile', label: 'Профиль', icon: 'IconUser' },
+  { id: 'security', label: 'Безопасность и вход', icon: 'IconShield' },
+  { id: 'sessions', label: 'Сессии и устройства', icon: 'IconDesktop' },
+  { id: 'history', label: 'История активности', icon: 'IconClock' },
+  { id: 'notifications', label: 'Уведомления', icon: 'IconBell' },
+  { id: 'payments', label: 'Платежи и переводы', icon: 'IconCard' },
+  { id: 'apps', label: 'Сервисы и сайты', icon: 'IconApps' },
 ];
 
 export default function VKID() {
@@ -27,6 +28,7 @@ export default function VKID() {
   const [apps, setApps] = useState([]);
   const [codes, setCodes] = useState([]);
   const [msg, setMsg] = useState('');
+  const [exitAsk, setExitAsk] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState({});
@@ -210,12 +212,12 @@ export default function VKID() {
         <aside className="vkid-menu">
           {MENU.map((m) => (
             <button key={m.id} className={tab === m.id ? 'vkid-menu__item active' : 'vkid-menu__item'} onClick={() => setTab(m.id)}>
-              <span className="vkid-menu__icon">{m.icon}</span>
+              <span className="vkid-menu__icon"><m.Icon size={16} /></span>
               {m.label}
             </button>
           ))}
-          <button className="vkid-menu__item" onClick={logout}><span className="vkid-menu__icon">🚪</span>Выйти</button>
-          <button className="vkid-menu__item" onClick={() => navigate('/')}><span className="vkid-menu__icon">↩️</span>Вернуться в Связь</button>
+          <button className="vkid-menu__item" onClick={() => setExitAsk(true)}><span className="vkid-menu__icon"><IconDoor size={16} /></span>Выйти</button>
+          <button className="vkid-menu__item" onClick={() => navigate('/')}><span className="vkid-menu__icon"><IconBack size={16} /></span>Вернуться в Связь</button>
         </aside>
         <main className="vkid-content">
           {msg && <div className="vkid-flash">{msg}</div>}
@@ -306,7 +308,7 @@ export default function VKID() {
               </div>
               {sessions.map((s) => (
                 <div className="vkid-session" key={s.id}>
-                  <div className="vkid-session__icon">{s.current ? '🟢' : '💻'}</div>
+                  <div className="vkid-session__icon">{s.current ? <span className="vkid-dot" /> : <IconDesktop size={18} />}</div>
                   <div className="vkid-session__info">
                     <b>{s.device} {s.current && <span className="vkid-tag">текущая сессия</span>}</b>
                     <span className="muted">{s.ua?.slice(0, 80) || 'Неизвестный браузер'}</span>
@@ -379,7 +381,7 @@ export default function VKID() {
                 <h3>Карты</h3>
                 {pay.cards.map((c) => (
                   <div className="vkid-cardrow" key={c.id}>
-                    <span>💳 {c.name}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconCard size={14} /> {c.name}</span>
                     <button className="btn btn-secondary" onClick={async () => { await api(`/vkid/cards/${c.id}`, { method: 'DELETE' }); await loadAll(); }}>Удалить</button>
                   </div>
                 ))}
@@ -411,7 +413,7 @@ export default function VKID() {
               {apps.length === 0 && <p className="muted">Нет подключённых сервисов</p>}
               {apps.map((a) => (
                 <div className="vkid-cardrow" key={a.name}>
-                  <span>🧩 {a.name} <span className="muted">с {timeAgo(a.connectedAt)}</span></span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconApps size={14} /> {a.name} <span className="muted">с {timeAgo(a.connectedAt)}</span></span>
                   <button className="btn btn-secondary" onClick={async () => { await api(`/vkid/apps/${encodeURIComponent(a.name)}/disconnect`, { method: 'POST', body: {} }); await loadAll(); }}>Отключить</button>
                 </div>
               ))}
@@ -422,6 +424,21 @@ export default function VKID() {
           )}
         </main>
       </div>
+      {exitAsk && (
+        <div className="modal-overlay" onClick={() => setExitAsk(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 360 }}>
+            <div className="modal__head">
+              <b>Выход</b>
+              <button className="modal__close" onClick={() => setExitAsk(false)}>✕</button>
+            </div>
+            <p style={{ margin: '0 0 16px' }}>Вы действительно хотите выйти из аккаунта SVYAZ ID?</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setExitAsk(false)}>Отмена</button>
+              <button className="btn admin-danger" onClick={logout}>Выйти</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

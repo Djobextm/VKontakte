@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
 import Verified from '../components/Verified';
+import { IconCalendar, IconPin, IconBack } from '../components/icons';
 
 const typeLabel = { group: 'Группа', page: 'Публичная страница', event: 'Событие' };
 
@@ -111,7 +112,7 @@ export default function CommunityPage() {
             <div className="muted">{typeLabel[community.type]} · {community.membersCount} участников</div>
             {community.description && <div style={{ marginTop: 4 }}>{community.description}</div>}
             {isEvent && community.eventDate && (
-              <div className="event-meta">📅 {community.eventDate}{community.eventPlace ? ` · 📍 ${community.eventPlace}` : ''}</div>
+              <div className="event-meta"><IconCalendar size={13} /> {community.eventDate}{community.eventPlace ? [<span key="s"> · </span>, <IconPin key="p" size={12} />, ` ${community.eventPlace}`] : ''}</div>
             )}
             {isEvent && community.myEventStatus && (
               <div className="muted" style={{ fontSize: 13 }}>
@@ -165,7 +166,7 @@ export default function CommunityPage() {
           {activeTopic ? (
             <div style={{ padding: '0 16px 14px' }}>
               <div className="row">
-                <button className="btn btn--secondary btn--sm" onClick={() => setActiveTopic(null)}>← Все темы</button>
+                <button className="btn btn--secondary btn--sm" onClick={() => setActiveTopic(null)}><IconBack size={14} /> Все темы</button>
                 {(isAdmin || activeTopic.authorId === me.id) && (
                   <button className="btn btn--secondary btn--sm" onClick={() => deleteTopic(activeTopic.id)}>Удалить тему</button>
                 )}

@@ -7,7 +7,12 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const NP_SERVICE_URL = process.env.NEWPIPE_SERVICE_URL || 'http://127.0.0.1:8081';
-const NP_JAR = process.env.NEWPIPE_SERVICE_JAR || path.join(__dirname, '..', 'newpipe-service', 'target', 'newpipe-service.jar');
+const NP_JARS = [
+  process.env.NEWPIPE_SERVICE_JAR,
+  path.join(__dirname, '..', 'newpipe-service', 'target', 'newpipe-service.jar'),
+  path.join(__dirname, '..', 'newpipe-service', 'newpipe-service.jar'),
+].filter(Boolean);
+const NP_JAR = NP_JARS.find((p) => require('fs').existsSync(p)) || NP_JARS[1];
 
 const SC_URL_RE = /^https:\/\/(www\.)?soundcloud\.com\//;
 const SC_HOSTS = ['.sndcdn.com', '.soundcloud.com', '.soundcloud.cloud', 'soundcloud.com'];
@@ -33,7 +38,7 @@ function ensureService() {
   startingService = (async () => {
     if (await health()) return;
     if (!require('fs').existsSync(NP_JAR)) {
-      throw new Error('Сервис NewPipeExtractor не запущен: соберите его (mvn -q package в newpipe-service) и запустите java -jar newpipe-service/target/newpipe-service.jar');
+      throw new Error('Сервис NewPipeExtractor не запущен: установите Java 17+ (jar уже в репозитории) или соберите его (mvn -q package в newpipe-service)');
     }
     const child = spawn('java', ['-jar', NP_JAR], {
       stdio: 'ignore',

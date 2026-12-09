@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api';
+import { IconHeart, IconEye } from '../components/icons';
 
 export default function Clips() {
   const [videos, setVideos] = useState([]);
@@ -60,7 +61,7 @@ export default function Clips() {
             </div>
             <div style={{ position: 'absolute', left: 8, top: 8, zIndex: 5 }}>
               <button className="post__action" style={{ background: 'rgba(0,0,0,.5)', color: '#fff', borderRadius: 8 }} onClick={() => like(v)}>
-                {v.liked ? '❤️' : '🤍'} {v.likesCount} · 👁 {v.views || 0}
+                <IconHeart liked={v.liked} /> {v.likesCount} · <IconEye size={13} /> {v.views || 0}
               </button>
             </div>
           </div>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { ensureKeys } from '../crypto';
+import { IconLock, IconTrash } from '../components/icons';
 import { useApp } from '../App';
 
 export default function Login() {
@@ -28,6 +30,7 @@ export default function Login() {
         setError('');
         return;
       }
+      await ensureKeys(password, r.token, r.user.id).catch(() => {});
       login(r.token, r.user);
     } catch (err) {
       if (err.data?.code === 'banned') setBan(err.data.ban);
@@ -43,6 +46,7 @@ export default function Login() {
     setError('');
     try {
       const r = await api('/auth/restore', { method: 'POST', body: { email, password } });
+      await ensureKeys(password, r.token, r.user.id).catch(() => {});
       login(r.token, r.user);
     } catch (err) {
       if (err.data?.code === 'banned') setBan(err.data.ban);
@@ -63,7 +67,7 @@ export default function Login() {
         {ban ? (
           <>
             <div className="gate-mini">
-              <div className="gate-icon">🔒</div>
+              <div className="gate-icon"><IconLock size={30} /></div>
               <b>Аккаунт заблокирован</b>
               {ban.reason && <span className="muted">Причина: {ban.reason}</span>}
               <span className="muted">{ban.until ? `Заблокирован до ${new Date(ban.until).toLocaleString('ru-RU')}` : 'Заблокирован навсегда'}</span>
@@ -73,7 +77,7 @@ export default function Login() {
         ) : deleted ? (
           <>
             <div className="gate-mini">
-              <div className="gate-icon">🗑️</div>
+              <div className="gate-icon"><IconTrash size={30} /></div>
               <b>Аккаунт удалён</b>
               <span className="muted">Вы можете восстановить страницу</span>
               <button className="btn" disabled={busy} onClick={restore}>{busy ? 'Восстановление…' : 'Восстановить'}</button>

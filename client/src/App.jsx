@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api';
 import { connectSocket, disconnectSocket } from './socket';
+import { restoreKeys } from './crypto';
 
 import Header from './components/Header';
 import Sidenav from './components/Sidenav';
@@ -29,6 +30,7 @@ import VKID from './pages/VKID';
 import Admin from './pages/Admin';
 import { BannedScreen, DeletedScreen } from './components/AccountGate';
 import PlayerBar from './components/PlayerBar';
+import SeasonEffects from './components/SeasonEffects';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -78,6 +80,10 @@ export default function App() {
   }, [refresh]);
 
   useEffect(() => {
+    if (me?.id) restoreKeys(me.id);
+  }, [me?.id]);
+
+  useEffect(() => {
     if (!me) return;
     const socket = connectSocket();
     socket.on('notification', () => setUnreadNotifications((n) => n + 1));
@@ -105,8 +111,21 @@ export default function App() {
 
   const guarded = (el) => (me ? el : <Navigate to="/login" replace />);
 
+  if (!me) {
+    return (
+      <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </AppContext.Provider>
+    );
+  }
+
   return (
     <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
+      <SeasonEffects />
       {me && isVkId && (
         <Routes>
           <Route path="/vkid" element={<VKID />} />
@@ -141,7 +160,7 @@ export default function App() {
             <Route path="/docs" element={guarded(<Docs />)} />
             <Route path="/games" element={guarded(<Games />)} />
             <Route path="/vkid" element={<Navigate to="/vkid" replace />} />
-            <Route path="/admin" element={me.isAdmin ? <Admin /> : <Navigate to="/" replace />} />
+            <Route path="/admin" element={me.isAdmin || me.isModerator ? <Admin /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

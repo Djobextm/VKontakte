@@ -4,6 +4,7 @@ import { api, timeAgo } from '../api';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Verified from '../components/Verified';
+import { IconStats, IconUsers, IconFlag, IconNotes, IconCommunity, IconClock, IconUser, IconUserCheck, IconComment, IconMail, IconPhoto, IconPlay, IconTv, IconClips, IconDoc, IconNote, IconGift, IconCheck, IconShield, IconTrash, IconWarn, IconMegaphone } from '../components/icons';
 
 const BAN_TERMS = [
   ['1', '1 день'],
@@ -28,7 +29,9 @@ function Modal({ title, onClose, children }) {
 
 export default function Admin() {
   const { me } = useApp();
-  const [tab, setTab] = useState('stats');
+  const isDev = !!me.isAdmin;
+  const [tab, setTab] = useState(isDev ? 'stats' : 'reports');
+  const [theme, setTheme] = useState(null);
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -44,23 +47,40 @@ export default function Admin() {
 
   const loadAll = async (query = '') => {
     try {
-      const [s, u, p, c, com, r, l] = await Promise.all([
-        api('/admin/stats'),
-        api(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`),
-        api('/admin/posts'),
-        api('/admin/comments'),
-        api('/communities'),
-        api('/admin/reports'),
-        api('/admin/logs'),
-      ]);
-      setStats(s);
-      setUsers(u);
-      setPosts(p);
-      setComments(c);
-      setCommunities(com);
-      setReports(r);
-      setLogs(l);
+      const jobs = [];
+      if (isDev) {
+        jobs.push(['stats', api('/admin/stats')]);
+        jobs.push(['users', api(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`)]);
+        jobs.push(['logs', api('/admin/logs')]);
+      }
+      jobs.push(['posts', api('/admin/posts')]);
+      jobs.push(['comments', api('/admin/comments')]);
+      jobs.push(['communities', api('/communities')]);
+      jobs.push(['reports', api('/admin/reports')]);
+      const res = await Promise.all(jobs.map(([k, j]) => j.then((v) => [k, v])));
+      const byKey = Object.fromEntries(res);
+      if (byKey.stats) setStats(byKey.stats);
+      if (byKey.users) setUsers(byKey.users);
+      if (byKey.posts) setPosts(byKey.posts);
+      if (byKey.comments) setComments(byKey.comments);
+      if (byKey.communities) setCommunities(byKey.communities);
+      if (byKey.reports) setReports(byKey.reports);
+      if (byKey.logs) setLogs(byKey.logs);
       setError('');
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const loadTheme = async () => {
+    try {
+      setTheme(await api('/admin/theme'));
+    } catch (e) {}
+  };
+
+  const setSeasonTheme = async (season) => {
+    try {
+      setTheme(await api('/admin/theme', { method: 'PUT', body: { season } }));
     } catch (e) {
       setError(e.message);
     }
@@ -68,6 +88,7 @@ export default function Admin() {
 
   useEffect(() => {
     loadAll();
+    if (isDev) loadTheme();
   }, []);
 
   const action = async (fn) => {
@@ -100,21 +121,42 @@ export default function Admin() {
     });
   };
 
-  if (error && !stats) return <div className="page"><div className="card" style={{ padding: 20 }}>⚠️ {error}</div></div>;
+  if (error && !stats) return <div className="page"><div className="card" style={{ padding: 20, display: 'flex', alignItems: 'center', gap: 8 }}><IconWarn size={15} /> {error}</div></div>;
 
   return (
     <div className="page admin-page">
+      {isDev && theme && (
+        <div className="card admin-theme-card">
+          <div className="admin-theme-card__head">
+            <b>Сезонное оформление</b>
+            <span className="muted">
+              Сейчас: {theme.mode === 'auto' ? `авто (${theme.season === 'winter' ? 'зима' : theme.season === 'spring' ? 'весна' : theme.season === 'summer' ? 'лето' : theme.season === 'autumn' ? 'осень' : 'нет'})` : theme.mode === 'winter' ? 'зима' : theme.mode === 'spring' ? 'весна' : theme.mode === 'summer' ? 'лето' : theme.mode === 'autumn' ? 'осень' : 'без эффектов'}
+            </span>
+          </div>
+          <div className="admin-theme-card__btns">
+            {[['auto', 'Авто (по сезону)'], ['winter', 'Зима'], ['spring', 'Весна'], ['summer', 'Лето'], ['autumn', 'Осень'], ['none', 'Без эффектов']].map(([id, label]) => (
+              <button
+                key={id}
+                className={theme.mode === id ? 'btn' : 'btn btn-secondary'}
+                onClick={() => setSeasonTheme(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="admin-tabs">
         {[
-          ['stats', '📊 Статистика'],
-          ['users', '👥 Пользователи'],
-          ['reports', '🚩 Жалобы'],
-          ['content', '📝 Контент'],
-          ['communities', '🏛 Сообщества'],
-          ['logs', '🕘 Логи'],
-        ].map(([id, label]) => (
+          ['stats', 'Статистика', IconStats],
+          ['users', 'Пользователи', IconUsers],
+          ['reports', 'Жалобы', IconFlag],
+          ['content', 'Контент', IconNotes],
+          ['communities', 'Сообщества', IconCommunity],
+          ['logs', 'Логи', IconClock],
+        ].map(([id, label, Icon]) => (
           <button key={id} className={tab === id ? 'admin-tab active' : 'admin-tab'} onClick={() => setTab(id)}>
-            {label}{id === 'reports' && reports.length > 0 ? ` (${reports.length})` : ''}
+            <Icon size={13} /> {label}{id === 'reports' && reports.length > 0 ? ` (${reports.length})` : ''}
           </button>
         ))}
       </div>
@@ -125,34 +167,34 @@ export default function Admin() {
         <>
           <div className="admin-stats">
             {[
-              ['Пользователей', stats.users, '👤'],
-              ['Онлайн', stats.online, '🟢'],
-              ['Записей', stats.posts, '📝'],
-              ['Комментариев', stats.comments, '💬'],
-              ['Сообщений', stats.messages, '✉️'],
-              ['Сообществ', stats.communities, '🏛'],
-              ['Фотографий', stats.photos, '📷'],
-              ['Аудиозаписей', stats.audios, '🎵'],
-              ['Видео', stats.videos, '🎬'],
-              ['Историй', stats.stories, '📸'],
-              ['Документов', stats.docs, '📄'],
-              ['Заметок', stats.notes, '🗒'],
-              ['Подарков отправлено', stats.gifts, '🎁'],
-              ['Подтверждённых страниц', stats.verifiedUsers, '✅'],
-              ['Заблокированных', stats.bannedUsers, '⛔'],
-              ['Удалённых аккаунтов', stats.deletedUsers, '🗑'],
-              ['Открытых жалоб', stats.reportsOpen, '🚩'],
-              ['Жалоб всего', stats.reportsTotal, '📮'],
-            ].map(([label, value, icon]) => (
+              ['Пользователей', stats.users, 'IconUser'],
+              ['Онлайн', stats.online, 'IconUserCheck'],
+              ['Записей', stats.posts, 'IconNotes'],
+              ['Комментариев', stats.comments, 'IconComment'],
+              ['Сообщений', stats.messages, 'IconMail'],
+              ['Сообществ', stats.communities, 'IconCommunity'],
+              ['Фотографий', stats.photos, 'IconPhoto'],
+              ['Аудиозаписей', stats.audios, 'IconPlay'],
+              ['Видео', stats.videos, 'IconTv'],
+              ['Историй', stats.stories, 'IconClips'],
+              ['Документов', stats.docs, 'IconDoc'],
+              ['Заметок', stats.notes, 'IconNote'],
+              ['Подарков отправлено', stats.gifts, 'IconGift'],
+              ['Подтверждённых страниц', stats.verifiedUsers, 'IconCheck'],
+              ['Заблокированных', stats.bannedUsers, 'IconShield'],
+              ['Удалённых аккаунтов', stats.deletedUsers, 'IconTrash'],
+              ['Открытых жалоб', stats.reportsOpen, 'IconFlag'],
+              ['Жалоб всего', stats.reportsTotal, 'IconMail'],
+            ].map(([label, value, Icon]) => (
               <div className="admin-stat" key={label}>
-                <span className="admin-stat__icon">{icon}</span>
+                <span className="admin-stat__icon"><Icon size={16} /></span>
                 <b>{value}</b>
                 <span>{label}</span>
               </div>
             ))}
           </div>
           <div className="card" style={{ padding: 16, marginTop: 16 }}>
-            <h3 style={{ marginBottom: 10 }}>📢 Рассылка уведомлений всем пользователям</h3>
+            <h3 style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}><IconMegaphone size={16} /> Рассылка уведомлений всем пользователям</h3>
             <form className="admin-search" onSubmit={doBroadcast}>
               <input placeholder="Текст объявления" value={broadcast} onChange={(e) => setBroadcast(e.target.value)} required />
               <button className="btn">Отправить</button>
@@ -183,17 +225,18 @@ export default function Admin() {
               <div className="member-row__actions">
                 <select value={u.role} onChange={(e) => action(() => api(`/admin/users/${u.id}/role`, { method: 'POST', body: { role: e.target.value } }))} disabled={u.id === me.id}>
                   <option value="user">Пользователь</option>
-                  <option value="admin">Администратор</option>
+                  <option value="moderator">Модератор</option>
+                  <option value="developer">Разработчик</option>
                 </select>
                 <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/verify`, { method: 'POST', body: { verified: !u.verified } }))}>
-                  {u.verified ? 'Снять галочку' : '✅ Подтвердить'}
+                  {u.verified ? 'Снять галочку' : <><IconCheck size={13} /> Подтвердить</>}
                 </button>
                 {u.ban ? (
                   <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/unban`, { method: 'POST', body: {} }))}>Разбанить</button>
                 ) : (
                   <button className="btn btn-secondary admin-danger" disabled={u.id === me.id} onClick={() => setBanModal(u)}>Заблокировать</button>
                 )}
-                <button className="btn btn-secondary" disabled={u.id === me.id} onClick={() => setWarnModal(u)}>⚠️ Предупредить</button>
+                <button className="btn btn-secondary" disabled={u.id === me.id} onClick={() => setWarnModal(u)}><IconWarn size={13} /> Предупредить</button>
                 {u.state === 'deleted' ? (
                   <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/restore`, { method: 'POST', body: {} }))}>Восстановить</button>
                 ) : (
@@ -212,10 +255,10 @@ export default function Admin() {
             <div className="admin-report" key={r.id}>
               <div className="admin-report__main">
                 <b>
-                  {r.targetType === 'post' && '📝 Запись'}
-                  {r.targetType === 'comment' && '💬 Комментарий'}
-                  {r.targetType === 'user' && '👤 Профиль'}
-                  {r.targetType === 'community' && '🏛 Сообщество'}
+                  {r.targetType === 'post' && <><IconNotes size={13} /> Запись</>}
+                  {r.targetType === 'comment' && <><IconComment size={13} /> Комментарий</>}
+                  {r.targetType === 'user' && <><IconUser size={13} /> Профиль</>}
+                  {r.targetType === 'community' && <><IconCommunity size={13} /> Сообщество</>}
                   {r.target?.author && <> — {r.target.author.fullName}</>}
                 </b>
                 <span>{r.target?.label}</span>
@@ -279,7 +322,7 @@ export default function Admin() {
               </div>
               <div className="member-row__actions">
                 <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/communities/${c.id}/verify`, { method: 'POST', body: { verified: !c.verified } }))}>
-                  {c.verified ? 'Снять галочку' : '✅ Подтвердить'}
+                  {c.verified ? 'Снять галочку' : <><IconCheck size={13} /> Подтвердить</>}
                 </button>
                 <button className="btn btn-secondary admin-danger" onClick={() => action(() => api(`/admin/communities/${c.id}`, { method: 'DELETE' }))}>Удалить</button>
               </div>

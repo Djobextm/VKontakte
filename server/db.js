@@ -34,6 +34,8 @@ const empty = () => ({
   transactions: [],
   reports: [],
   adminLogs: [],
+  settings: { season: 'auto' },
+  lyricsCache: [],
   counters: { id: 1 },
 });
 

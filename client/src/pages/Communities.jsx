@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import Avatar from '../components/Avatar';
+import { IconCalendar } from '../components/icons';
 
 export default function Communities() {
   const [mine, setMine] = useState([]);
@@ -43,7 +44,7 @@ export default function Communities() {
         <div>
           <div style={{ fontWeight: 600 }}>{c.name}</div>
           <div className="muted" style={{ fontSize: 13 }}>{typeLabel[c.type]} · {c.membersCount} участников</div>
-          {c.type === 'event' && c.eventDate && <div className="muted" style={{ fontSize: 12.5 }}>📅 {c.eventDate}{c.eventPlace ? ` · ${c.eventPlace}` : ''}</div>}
+          {c.type === 'event' && c.eventDate && <div className="muted" style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5 }}><IconCalendar size={13} /> {c.eventDate}{c.eventPlace ? ` · ${c.eventPlace}` : ''}</div>}
         </div>
       </Link>
       {c.isMember ? (

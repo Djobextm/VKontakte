@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
+import { IconMoon, IconSun, IconCheck } from '../components/icons';
 
 export default function Settings() {
   const { me, setMe } = useApp();
@@ -100,7 +101,7 @@ export default function Settings() {
           </div>
           <div className="row">
             <button className="btn">Сохранить</button>
-            {saved && <span style={{ color: 'var(--green)' }}>Сохранено ✓</span>}
+            {saved && <span style={{ color: 'var(--green)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>Сохранено <IconCheck size={12} /></span>}
           </div>
         </form>
       </div>
@@ -108,7 +109,7 @@ export default function Settings() {
       <div className="card">
         <div className="card__header">Оформление</div>
         <div className="theme-toggle">
-          <span>{theme === 'dark' ? '🌙 Тёмная тема' : '☀️ Светлая тема'}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{theme === 'dark' ? <IconMoon size={15} /> : <IconSun size={15} />}{theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}</span>
           <span className="spacer" />
           <button type="button" className={`switch${theme === 'dark' ? ' on' : ''}`} onClick={toggleTheme} aria-label="Переключить тему" />
         </div>

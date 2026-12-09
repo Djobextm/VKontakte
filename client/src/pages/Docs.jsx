@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { api, timeAgo } from '../api';
+import { IconPhoto, IconTv, IconNote, IconDoc } from '../components/icons';
 
 const fmtSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(b / 1024))} КБ`);
-const iconFor = (mime) => (mime?.startsWith('image') ? '🖼' : mime?.startsWith('video') ? '🎞' : mime?.startsWith('audio') ? '🎵' : '📄');
+const iconFor = (mime) => (mime?.startsWith('image') ? IconPhoto : mime?.startsWith('video') ? IconTv : mime?.startsWith('audio') ? IconNote : IconDoc);
 
 export default function Docs() {
   const [docs, setDocs] = useState([]);
@@ -32,7 +33,7 @@ export default function Docs() {
         </div>
         {docs.map((d) => (
           <div className="doc-row" key={d.id}>
-            <span className="doc-icon">{iconFor(d.mime)}</span>
+            <span className="doc-icon" style={{ display: "inline-flex" }}>{React.createElement(iconFor(d.mime), { size: 18 })}</span>
             <div style={{ flex: 1 }}>
               <a href={d.url} target="_blank" rel="noreferrer" style={{ fontWeight: 500 }}>{d.title}</a>
               <div className="doc-size">{fmtSize(d.size)} · {timeAgo(d.createdAt)}</div>

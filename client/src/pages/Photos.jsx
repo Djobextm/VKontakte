@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { IconHeart } from '../components/icons';
+import { IconHeart, IconComment, IconTrash, IconSend } from '../components/icons';
 import { api, timeAgo } from '../api';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
@@ -94,8 +94,8 @@ export default function Photos() {
             <img src={viewer.url} alt="" style={{ maxHeight: '90vh', maxWidth: '100%' }} />
             <div className="photo-viewer-bar">
               <button onClick={like}><IconHeart liked={viewer.liked} /> {viewer.likesCount}</button>
-              <button>💬 {comments.length}</button>
-              {isMine && <button onClick={removePhoto}>🗑 Удалить</button>}
+              <button style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><IconComment size={15} /> {comments.length}</button>
+              {isMine && <button onClick={removePhoto} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><IconTrash size={14} /> Удалить</button>}
             </div>
             <div className="photo-comments">
               <div className="card__header" style={{ padding: '0 0 8px' }}>Комментарии</div>
@@ -118,7 +118,7 @@ export default function Photos() {
                   onChange={(e) => setCommentText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addComment()}
                 />
-                <button className="btn btn--sm" onClick={addComment}>➤</button>
+                <button className="btn btn--sm" onClick={addComment}><IconSend size={14} /></button>
               </div>
             </div>
           </div>

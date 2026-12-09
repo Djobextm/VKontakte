@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../App';
+import { IconPhoto } from './icons';
 
 export default function Composer({ onPost, ownerId, ownerType, placeholder = 'Что у вас нового?' }) {
   const { me } = useApp();
@@ -53,7 +54,7 @@ export default function Composer({ onPost, ownerId, ownerType, placeholder = 'Ч
       </div>
       <div className="composer__tools">
         <label className="upload-btn btn btn--secondary btn--sm" style={{ cursor: 'pointer' }}>
-          📷 Фото/видео
+          <IconPhoto size={16} /> Фото/видео
           <input type="file" multiple accept="image/*,video/*" hidden onChange={(e) => setFiles([...e.target.files])} />
         </label>
         {files.length > 0 && <span className="muted">Прикреплено: {files.length}</span>}

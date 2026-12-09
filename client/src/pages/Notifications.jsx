@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, timeAgo } from '../api';
 import { useApp } from '../App';
+import { IconUser, IconUserCheck, IconHeart, IconComment, IconEdit, IconBell } from '../components/icons';
 
-const ICONS = { friend_request: '👤', friend_accept: '🤝', like: '❤️', comment: '💬', wall_post: '✍️' };
+const ICONS = { friend_request: IconUser, friend_accept: IconUserCheck, like: IconHeart, comment: IconComment, wall_post: IconEdit };
 
 export default function Notifications() {
   const [items, setItems] = useState([]);
@@ -21,7 +22,7 @@ export default function Notifications() {
         <div className="card__header">Уведомления</div>
         {items.map((n) => (
           <div key={n.id} className={`notif-row${n.read ? '' : ' unread'}`} style={{ cursor: 'pointer' }} onClick={() => n.link && navigate(n.link)}>
-            <span style={{ fontSize: 20 }}>{ICONS[n.type] || '🔔'}</span>
+            <span style={{ display: 'flex' }}>{React.createElement(ICONS[n.type] || IconBell, { size: 19 })}</span>
             <div style={{ flex: 1 }}>
               <div>{n.text}</div>
               <span className="muted" style={{ fontSize: 12 }}>{timeAgo(n.createdAt)}</span>
