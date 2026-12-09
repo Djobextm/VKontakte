@@ -10,7 +10,7 @@ function fmt(t) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-// ---------- Нижняя панель плеера как в VK ----------
+// ---------- Мини-плеер как в VK (слева внизу) ----------
 export default function PlayerBar() {
   const { track, playing, currentTime, duration, volume } = usePlayer();
   const [likeBusy, setLikeBusy] = useState(false);
@@ -29,47 +29,46 @@ export default function PlayerBar() {
 
   return (
     <div className="playerbar">
-      <div className="playerbar__left">
-        <button className="playerbar__btn" onClick={prev} title="Предыдущий"><IconPrev /></button>
-        <button className="playerbar__btn playerbar__btn--play" onClick={toggle} title={playing ? 'Пауза' : 'Играть'}>
-          {playing ? <IconPause /> : <IconPlay className="playerbar__playicon" />}
-        </button>
-        <button className="playerbar__btn" onClick={next} title="Следующий"><IconNext /></button>
-        <div className="playerbar__cover"><IconNote /></div>
+      <div className="playerbar__main">
+        <div className="playerbar__cover">{playing && <span className="playerbar__cover-eq" />}<IconNote /></div>
+        <div className="playerbar__controls">
+          <button className="playerbar__btn" onClick={prev} title="Предыдущий"><IconPrev size={14} /></button>
+          <button className="playerbar__btn playerbar__btn--play" onClick={toggle} title={playing ? 'Пауза' : 'Играть'}>
+            {playing ? <IconPause size={13} /> : <IconPlay size={13} className="playerbar__playicon" />}
+          </button>
+          <button className="playerbar__btn" onClick={next} title="Следующий"><IconNext size={14} /></button>
+        </div>
         <div className="playerbar__meta">
           <div className="playerbar__title">{track.title}</div>
           <div className="playerbar__artist">{track.artist}</div>
         </div>
         {track.dbId && (
           <button className={'playerbar__like' + (liked ? ' liked' : '')} onClick={like} title="Мне нравится">
-            <IconHeart liked={liked} />
+            <IconHeart liked={liked} size={16} />
           </button>
         )}
-      </div>
-      <div className="playerbar__center">
-        <span className="playerbar__time">{fmt(currentTime)}</span>
-        <div
-          className="playerbar__progress"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            seek(((e.clientX - r.left) / r.width) * duration);
-          }}
-        >
-          <div className="playerbar__progress-fill" style={{ width: duration ? `${(currentTime / duration) * 100}%` : '0%' }} />
+        <div className="playerbar__vol-wrap" title={`Громкость: ${Math.round(volume * 100)}%`}>
+          <span className="playerbar__vol-icon"><IconVolume size={15} /></span>
+          <input
+            className="playerbar__vol"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+          />
         </div>
-        <span className="playerbar__time">{fmt(duration)}</span>
       </div>
-      <div className="playerbar__right">
-        <span className="playerbar__vol-icon"><IconVolume /></span>
-        <input
-          className="playerbar__vol"
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={volume}
-          onChange={(e) => setVolume(Number(e.target.value))}
-        />
+      <div
+        className="playerbar__progress"
+        title={`${fmt(currentTime)} / ${fmt(duration)}`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          seek(((e.clientX - r.left) / r.width) * duration);
+        }}
+      >
+        <div className="playerbar__progress-fill" style={{ width: duration ? `${(currentTime / duration) * 100}%` : '0%' }} />
       </div>
     </div>
   );

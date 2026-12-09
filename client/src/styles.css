@@ -846,3 +846,176 @@ button:hover > .icon-heart, .track-act:hover > .icon-heart { transform: scale(1.
 
 .post__action { display: inline-flex; align-items: center; gap: 5px; }
 .post__action .icon-heart--liked { animation: heart-pop 0.45s cubic-bezier(0.18, 1.4, 0.4, 1); }
+
+/* ---------- v5c: сезонные эффекты ---------- */
+.season-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 50;
+}
+.fx-fall {
+  position: absolute;
+  top: -10vh;
+  animation-name: fx-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes fx-fall {
+  to { transform: translateY(120vh); }
+}
+.fx-sway { animation-name: fx-sway; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
+@keyframes fx-sway {
+  from { transform: translateX(-16px) rotate(-10deg); }
+  to { transform: translateX(16px) rotate(10deg); }
+}
+.fx-raindrop {
+  width: 1.6px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, rgba(130,180,240,0), rgba(130,180,240,0.9));
+  transform: rotate(7deg);
+}
+.fx-icicles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  opacity: 0.9;
+}
+
+/* ---------- v5c: плеер как в VK (плавающий слева внизу) ---------- */
+.layout { padding-bottom: 28px; }
+.playerbar {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  width: 330px;
+  height: 56px;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--divider);
+  z-index: 90;
+  overflow: hidden;
+  display: block;
+}
+.playerbar__main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 10px;
+}
+.playerbar__cover {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #4986cc, #7f5bd5);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.playerbar__cover-eq {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.playerbar__cover-eq::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 40%, rgba(255,255,255,0.12) 41%, transparent 60%);
+  animation: cover-pulse 1.6s ease-in-out infinite;
+}
+@keyframes cover-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.playerbar__controls { display: flex; align-items: center; gap: 2px; }
+.playerbar__btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+.playerbar__btn:hover { color: var(--accent); background: var(--bg2); }
+.playerbar__btn:active { transform: scale(0.88); }
+.playerbar__btn--play {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.playerbar__btn--play:hover { background: #1a6fd4; color: #fff; }
+.playerbar__btn--play:active { transform: scale(0.92); }
+.playerbar__playicon { margin-left: 1px; }
+.playerbar__meta { flex: 1; min-width: 0; }
+.playerbar__title { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playerbar__artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playerbar__like { border: none; background: transparent; cursor: pointer; color: var(--muted); padding: 4px; display: inline-flex; }
+.playerbar__like:hover { color: #ff3347; }
+.playerbar__like.liked { color: #ff3347; }
+.playerbar__vol-wrap { display: flex; align-items: center; gap: 4px; }
+.playerbar__vol-icon { color: var(--muted); display: inline-flex; }
+.playerbar__vol { width: 56px; accent-color: var(--accent); height: 3px; cursor: pointer; }
+.playerbar__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+.playerbar__progress:hover { height: 6px; }
+.playerbar__progress-fill { height: 100%; background: var(--accent); transition: height 0.1s ease; }
+
+.dark .playerbar {
+  background: #2c2d2e;
+  color: #e1e3e6;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #3a3b3d;
+}
+.dark .playerbar__btn:hover { background: #3a3b3d; }
+
+/* ---------- v5c: музыка — полировка как в VK ---------- */
+.music-page__count { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.music-search-wrap { position: relative; }
+.music-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.music-search { padding-left: 36px; }
+.track-row__actions { opacity: 0; transition: opacity 0.15s ease; }
+.track-row:hover .track-row__actions,
+.track-row--active .track-row__actions { opacity: 1; }
+.track-row--active { background: var(--bg2); }
+.track-row__eq { animation: eq-fade-in 0.3s ease; }
+@keyframes eq-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- v5c: роли и темы в админке ---------- */
+.admin-theme-card { margin-bottom: 12px; padding: 14px 16px; }
+.admin-theme-card__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+.admin-theme-card__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-role-badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--bg2); color: var(--muted); }
+.admin-role-badge--developer { background: rgba(39, 135, 245, 0.12); color: var(--accent); font-weight: 500; }
+.admin-role-badge--moderator { background: rgba(46, 166, 108, 0.14); color: #2ea66c; font-weight: 500; }

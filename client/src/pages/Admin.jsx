@@ -28,7 +28,9 @@ function Modal({ title, onClose, children }) {
 
 export default function Admin() {
   const { me } = useApp();
-  const [tab, setTab] = useState('stats');
+  const isDev = !!me.isAdmin;
+  const [tab, setTab] = useState(isDev ? 'stats' : 'reports');
+  const [theme, setTheme] = useState(null);
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -44,23 +46,40 @@ export default function Admin() {
 
   const loadAll = async (query = '') => {
     try {
-      const [s, u, p, c, com, r, l] = await Promise.all([
-        api('/admin/stats'),
-        api(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`),
-        api('/admin/posts'),
-        api('/admin/comments'),
-        api('/communities'),
-        api('/admin/reports'),
-        api('/admin/logs'),
-      ]);
-      setStats(s);
-      setUsers(u);
-      setPosts(p);
-      setComments(c);
-      setCommunities(com);
-      setReports(r);
-      setLogs(l);
+      const jobs = [];
+      if (isDev) {
+        jobs.push(['stats', api('/admin/stats')]);
+        jobs.push(['users', api(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`)]);
+        jobs.push(['logs', api('/admin/logs')]);
+      }
+      jobs.push(['posts', api('/admin/posts')]);
+      jobs.push(['comments', api('/admin/comments')]);
+      jobs.push(['communities', api('/communities')]);
+      jobs.push(['reports', api('/admin/reports')]);
+      const res = await Promise.all(jobs.map(([k, j]) => j.then((v) => [k, v])));
+      const byKey = Object.fromEntries(res);
+      if (byKey.stats) setStats(byKey.stats);
+      if (byKey.users) setUsers(byKey.users);
+      if (byKey.posts) setPosts(byKey.posts);
+      if (byKey.comments) setComments(byKey.comments);
+      if (byKey.communities) setCommunities(byKey.communities);
+      if (byKey.reports) setReports(byKey.reports);
+      if (byKey.logs) setLogs(byKey.logs);
       setError('');
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const loadTheme = async () => {
+    try {
+      setTheme(await api('/admin/theme'));
+    } catch (e) {}
+  };
+
+  const setSeasonTheme = async (season) => {
+    try {
+      setTheme(await api('/admin/theme', { method: 'PUT', body: { season } }));
     } catch (e) {
       setError(e.message);
     }
@@ -68,6 +87,7 @@ export default function Admin() {
 
   useEffect(() => {
     loadAll();
+    if (isDev) loadTheme();
   }, []);
 
   const action = async (fn) => {
@@ -104,6 +124,27 @@ export default function Admin() {
 
   return (
     <div className="page admin-page">
+      {isDev && theme && (
+        <div className="card admin-theme-card">
+          <div className="admin-theme-card__head">
+            <b>Сезонное оформление</b>
+            <span className="muted">
+              Сейчас: {theme.mode === 'auto' ? `авто (${theme.season === 'winter' ? 'зима' : theme.season === 'spring' ? 'весна' : theme.season === 'summer' ? 'лето' : theme.season === 'autumn' ? 'осень' : 'нет'})` : theme.mode === 'winter' ? 'зима' : theme.mode === 'spring' ? 'весна' : theme.mode === 'summer' ? 'лето' : theme.mode === 'autumn' ? 'осень' : 'без эффектов'}
+            </span>
+          </div>
+          <div className="admin-theme-card__btns">
+            {[['auto', 'Авто (по сезону)'], ['winter', 'Зима'], ['spring', 'Весна'], ['summer', 'Лето'], ['autumn', 'Осень'], ['none', 'Без эффектов']].map(([id, label]) => (
+              <button
+                key={id}
+                className={theme.mode === id ? 'btn' : 'btn btn-secondary'}
+                onClick={() => setSeasonTheme(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="admin-tabs">
         {[
           ['stats', '📊 Статистика'],
@@ -183,7 +224,8 @@ export default function Admin() {
               <div className="member-row__actions">
                 <select value={u.role} onChange={(e) => action(() => api(`/admin/users/${u.id}/role`, { method: 'POST', body: { role: e.target.value } }))} disabled={u.id === me.id}>
                   <option value="user">Пользователь</option>
-                  <option value="admin">Администратор</option>
+                  <option value="moderator">Модератор</option>
+                  <option value="developer">Разработчик</option>
                 </select>
                 <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/verify`, { method: 'POST', body: { verified: !u.verified } }))}>
                   {u.verified ? 'Снять галочку' : '✅ Подтвердить'}

@@ -29,6 +29,7 @@ import VKID from './pages/VKID';
 import Admin from './pages/Admin';
 import { BannedScreen, DeletedScreen } from './components/AccountGate';
 import PlayerBar from './components/PlayerBar';
+import SeasonEffects from './components/SeasonEffects';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -107,6 +108,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
+      <SeasonEffects />
       {me && isVkId && (
         <Routes>
           <Route path="/vkid" element={<VKID />} />
@@ -141,7 +143,7 @@ export default function App() {
             <Route path="/docs" element={guarded(<Docs />)} />
             <Route path="/games" element={guarded(<Games />)} />
             <Route path="/vkid" element={<Navigate to="/vkid" replace />} />
-            <Route path="/admin" element={me.isAdmin ? <Admin /> : <Navigate to="/" replace />} />
+            <Route path="/admin" element={me.isAdmin || me.isModerator ? <Admin /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

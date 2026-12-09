@@ -133,13 +133,22 @@ export default function Music() {
   return (
     <div className="music-page">
       <div className="music-page__head">
-        <h2>Музыка</h2>
-        <input
-          className="music-search"
-          placeholder="Поиск музыки"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <div>
+          <h2>Музыка</h2>
+          <div className="music-page__count">{shown.length} {shown.length % 10 === 1 && shown.length % 100 !== 11 ? 'трек' : shown.length % 10 >= 2 && shown.length % 10 <= 4 && (shown.length % 100 < 10 || shown.length % 100 >= 20) ? 'трека' : 'треков'}</div>
+        </div>
+        <div className="music-search-wrap">
+          <svg className="music-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="2" />
+            <path d="M15.5 15.5L20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <input
+            className="music-search"
+            placeholder="Поиск музыки"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
       </div>
       <div className="music-tabs">
         <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>Моя музыка</button>

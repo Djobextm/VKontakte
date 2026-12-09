@@ -8,7 +8,26 @@ const multer = require('multer');
 const { load, save, nextId, get } = require('./db');
 const { sign, authRequired, authOptional, SECRET } = require('./auth');
 
+// ---------- Сезонные темы ----------
+const SEASON_THEMES = ['auto', 'winter', 'spring', 'summer', 'autumn', 'none'];
+function currentSeason() {
+  const m = new Date().getMonth() + 1;
+  if (m === 12 || m <= 2) return 'winter';
+  if (m <= 5) return 'spring';
+  if (m <= 8) return 'summer';
+  return 'autumn';
+}
+
 load();
+
+// ---------- Миграция ролей: admin → developer ----------
+{
+  const d = get();
+  let changed = false;
+  d.users.forEach((u) => { if (u.role === 'admin') { u.role = 'developer'; changed = true; } });
+  d.settings = d.settings || { season: 'auto' };
+  if (changed) save();
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -42,7 +61,9 @@ const publicUser = (u) =>
     birthday: u.birthday,
     bio: u.bio,
     verified: !!u.verified,
-    isAdmin: u.role === 'admin',
+    role: u.role === 'admin' ? 'developer' : u.role || 'user',
+    isAdmin: u.role === 'admin' || u.role === 'developer',
+    isModerator: u.role === 'moderator',
     state: u.state || 'active',
   };
 
@@ -125,7 +146,7 @@ app.post('/api/auth/register', async (req, res) => {
     avatar: null, status: '', city: '', birthday: '', bio: '',
     interests: '', favMusic: '', favFilms: '', favBooks: '', activities: '', education: '', career: '', website: '',
     privacy: 'all', blocked: [],
-    role: get().users.length === 0 ? 'admin' : 'user',
+    role: get().users.length === 0 ? 'developer' : 'user',
     verified: false,
     isBlocked: false,
     state: 'active',
@@ -1675,7 +1696,12 @@ app.post('/api/vkid/delete', authRequired, async (req, res) => {
 
 // ---------- ADMIN ----------
 const adminRequired = (req, res, next) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Доступ только для администраторов' });
+  if (req.user.role !== 'admin' && req.user.role !== 'developer') return res.status(403).json({ error: 'Доступ только для разработчиков' });
+  next();
+};
+
+const moderatorRequired = (req, res, next) => {
+  if (!['admin', 'developer', 'moderator'].includes(req.user.role)) return res.status(403).json({ error: 'Нет прав модератора' });
   next();
 };
 
@@ -1848,13 +1874,35 @@ app.post('/api/admin/users/:id/role', authRequired, adminRequired, (req, res) =>
   const u = userById(req.params.id);
   if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
   if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя изменить свою роль' });
-  const role = req.body.role === 'admin' ? 'admin' : 'user';
+  const role = ['developer', 'moderator', 'user'].includes(req.body.role) ? req.body.role : 'user';
   u.role = role;
   save();
+  adminLog(req, 'role', u.id, `Новая роль: ${role} для ${u.firstName} ${u.lastName}`);
   res.json({ ok: true, role });
 });
 
-app.post('/api/admin/communities/:id/verify', authRequired, adminRequired, (req, res) => {
+app.get('/api/admin/theme', authRequired, (req, res) => {
+  const mode = (get().settings || {}).season || 'auto';
+  res.json({ mode, season: mode === 'auto' ? currentSeason() : mode });
+});
+
+app.put('/api/admin/theme', authRequired, adminRequired, (req, res) => {
+  const { season } = req.body || {};
+  if (!SEASON_THEMES.includes(season)) return res.status(400).json({ error: 'Неверная тема' });
+  const db = get();
+  db.settings = db.settings || {};
+  db.settings.season = season;
+  save();
+  adminLog(req, 'theme', null, `Сезонная тема: ${season}`);
+  res.json({ ok: true, mode: season, season: season === 'auto' ? currentSeason() : season });
+});
+
+app.get('/api/theme', (req, res) => {
+  const mode = (get().settings || {}).season || 'auto';
+  res.json({ mode, season: mode === 'auto' ? currentSeason() : mode });
+});
+
+app.post('/api/admin/communities/:id/verify', authRequired, moderatorRequired, (req, res) => {
   const c = get().communities.find((x) => x.id === Number(req.params.id));
   if (!c) return res.status(404).json({ error: 'Сообщество не найдено' });
   c.verified = !!req.body.verified;
@@ -1862,7 +1910,7 @@ app.post('/api/admin/communities/:id/verify', authRequired, adminRequired, (req,
   res.json({ ok: true, verified: c.verified });
 });
 
-app.delete('/api/admin/communities/:id', authRequired, adminRequired, (req, res) => {
+app.delete('/api/admin/communities/:id', authRequired, moderatorRequired, (req, res) => {
   const db = get();
   const id = Number(req.params.id);
   db.communities = db.communities.filter((c) => c.id !== id);
@@ -1872,11 +1920,11 @@ app.delete('/api/admin/communities/:id', authRequired, adminRequired, (req, res)
   res.json({ ok: true });
 });
 
-app.get('/api/admin/posts', authRequired, adminRequired, (req, res) => {
+app.get('/api/admin/posts', authRequired, moderatorRequired, (req, res) => {
   res.json(get().posts.slice(-50).reverse().map(hydratePost));
 });
 
-app.delete('/api/admin/posts/:id', authRequired, adminRequired, (req, res) => {
+app.delete('/api/admin/posts/:id', authRequired, moderatorRequired, (req, res) => {
   const db = get();
   const id = Number(req.params.id);
   db.posts = db.posts.filter((p) => p.id !== id && p.repostOf !== id);
@@ -1885,7 +1933,7 @@ app.delete('/api/admin/posts/:id', authRequired, adminRequired, (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/admin/comments', authRequired, adminRequired, (req, res) => {
+app.get('/api/admin/comments', authRequired, moderatorRequired, (req, res) => {
   const db = get();
   res.json(
     db.comments
@@ -1895,7 +1943,7 @@ app.get('/api/admin/comments', authRequired, adminRequired, (req, res) => {
   );
 });
 
-app.delete('/api/admin/comments/:id', authRequired, adminRequired, (req, res) => {
+app.delete('/api/admin/comments/:id', authRequired, moderatorRequired, (req, res) => {
   const db = get();
   const id = Number(req.params.id);
   db.comments = db.comments.filter((c) => c.id !== id);
@@ -1938,7 +1986,7 @@ function reportTargetInfo(r) {
   return { label: '(объект не найден)' };
 }
 
-app.get('/api/admin/reports', authRequired, adminRequired, (req, res) => {
+app.get('/api/admin/reports', authRequired, moderatorRequired, (req, res) => {
   res.json(
     get()
       .reports.filter((r) => !r.resolved)
@@ -1947,7 +1995,7 @@ app.get('/api/admin/reports', authRequired, adminRequired, (req, res) => {
   );
 });
 
-app.post('/api/admin/reports/:id/resolve', authRequired, adminRequired, (req, res) => {
+app.post('/api/admin/reports/:id/resolve', authRequired, moderatorRequired, (req, res) => {
   const db = get();
   const r = db.reports.find((x) => x.id === Number(req.params.id));
   if (!r) return res.status(404).json({ error: 'Жалоба не найдена' });
