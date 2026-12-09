@@ -8,7 +8,9 @@
     "server": "npm start --prefix server",
     "client": "npm run dev --prefix client",
     "build": "npm run build --prefix client",
-    "dev": "concurrently \"npm run server\" \"npm run client\""
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "newpipe:build": "mvn -q -B package -f newpipe-service/pom.xml",
+    "newpipe": "java -jar newpipe-service/target/newpipe-service.jar"
   },
   "devDependencies": {
     "concurrently": "^9.0.1"

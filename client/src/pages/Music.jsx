@@ -27,11 +27,14 @@ function coverStyle(id) {
 }
 
 function TrackRow({ track, queue, current, playing, onPlay, actions, showDuration = true }) {
-  const duration = useAudioDuration(track.url);
+  const probed = useAudioDuration(track.url);
+  const duration = track.duration || probed;
   const active = current && current.url === track.url;
   return (
     <div className={'track-row' + (active ? ' track-row--active' : '')}>
-      <div className="track-row__cover" style={coverStyle(track.id)}><IconNote /></div>
+      <div className="track-row__cover" style={track.cover ? undefined : coverStyle(track.id)}>
+        {track.cover ? <img className="track-row__coverimg" src={track.cover} alt="" loading="lazy" /> : <IconNote />}
+      </div>
       <button
         className={'track-row__play' + (active && playing ? ' track-play--active' : '')}
         onClick={() => onPlay(track)}
@@ -62,6 +65,9 @@ export default function Music() {
   const [audios, setAudios] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [scResults, setScResults] = useState([]);
+  const [scLoading, setScLoading] = useState(false);
+  const [scError, setScError] = useState('');
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
 
@@ -77,8 +83,31 @@ export default function Music() {
 
   useEffect(() => { load(); }, []);
 
+  useEffect(() => {
+    if (tab !== 'sc') return undefined;
+    const query = q.trim();
+    if (!query) {
+      setScResults([]);
+      setScError('');
+      return undefined;
+    }
+    setScLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api(`/api/music/soundcloud/search?q=${encodeURIComponent(query)}&limit=30`);
+        setScResults((data.items || []).map((t) => ({ ...t, sc: true })));
+        setScError('');
+      } catch (e) {
+        setScResults([]);
+        setScError(e.message || 'Не удалось выполнить поиск');
+      }
+      setScLoading(false);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [tab, q]);
+
   const onPlay = (t, queue) => {
-    play({ ...t, id: t.id, url: t.url, dbId: t.catalog ? null : t.id }, queue);
+    play({ ...t, id: t.id, url: t.url, dbId: t.catalog || t.sc ? null : t.id }, queue);
   };
 
   const like = async (id) => {
@@ -93,7 +122,7 @@ export default function Music() {
       await api('/api/audios/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, genre: t.genre }),
+        body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, genre: t.genre || (t.sc ? 'SoundCloud' : ''), duration: t.duration || 0 }),
       });
       load();
     } catch (e) {}
@@ -127,8 +156,8 @@ export default function Music() {
   const filter = (list) =>
     ql ? list.filter((t) => (t.title || '').toLowerCase().includes(ql) || (t.artist || '').toLowerCase().includes(ql)) : list;
 
-  const shown = tab === 'all' ? filter(catalog) : tab === 'mine' ? filter(mine) : filter(liked);
-  const shownQueue = shown.map((t) => ({ ...t, id: t.id, url: t.url, dbId: t.catalog ? null : t.id }));
+  const shown = tab === 'all' ? filter(catalog) : tab === 'mine' ? filter(mine) : tab === 'sc' ? scResults : filter(liked);
+  const shownQueue = shown.map((t) => ({ ...t, id: t.id, url: t.url, dbId: t.catalog || t.sc ? null : t.id }));
 
   return (
     <div className="music-page">
@@ -144,6 +173,7 @@ export default function Music() {
       <div className="music-tabs">
         <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>Моя музыка</button>
         <button className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>Каталог</button>
+        <button className={tab === 'sc' ? 'active' : ''} onClick={() => setTab('sc')}>SoundCloud</button>
         <button className={tab === 'liked' ? 'active' : ''} onClick={() => setTab('liked')}>Понравившиеся</button>
         <label className="music-upload-btn">
           {uploading ? 'Загрузка…' : 'Добавить музыку'}
@@ -152,6 +182,30 @@ export default function Music() {
       </div>
       {loading ? (
         <div className="empty">Загрузка…</div>
+      ) : tab === 'sc' ? (
+        scLoading ? (
+          <div className="empty">Поиск в SoundCloud…</div>
+        ) : scError ? (
+          <div className="empty">{scError}</div>
+        ) : shown.length === 0 ? (
+          <div className="empty">Введите запрос, чтобы найти треки в SoundCloud.</div>
+        ) : (
+          <div className="music-list">
+            {shown.map((t) => (
+              <TrackRow
+                key={t.id}
+                track={t}
+                queue={shownQueue}
+                current={current}
+                playing={playing}
+                onPlay={(tr) => onPlay(tr, shownQueue)}
+                actions={(tr) => (
+                  <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
+                )}
+              />
+            ))}
+          </div>
+        )
       ) : shown.length === 0 ? (
         <div className="empty">
           {tab === 'mine' ? 'В вашей музыке пока пусто. Добавьте треки из каталога.' : 'Ничего не найдено.'}

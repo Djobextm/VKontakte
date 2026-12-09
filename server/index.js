@@ -1232,7 +1232,7 @@ app.get('/api/audios/catalog', authOptional, (req, res) => {
 });
 
 app.post('/api/audios/add', authRequired, (req, res) => {
-  const { title, artist, url, genre } = req.body || {};
+  const { title, artist, url, genre, duration } = req.body || {};
   if (!url) return res.status(400).json({ error: 'Не указан трек' });
   const db = get();
   if (db.audios.some((a) => a.url === url && a.addedBy === req.user.id)) {
@@ -1243,6 +1243,7 @@ app.post('/api/audios/add', authRequired, (req, res) => {
     title: title || 'Без названия',
     artist: artist || 'Неизвестный исполнитель',
     genre: genre || '',
+    duration: Number(duration) || 0,
     url,
     authorId: req.user.id,
     addedBy: req.user.id,
@@ -1252,6 +1253,50 @@ app.post('/api/audios/add', authRequired, (req, res) => {
   db.audios.push(a);
   save();
   res.json({ ok: true, added: true, id: a.id });
+});
+
+// ---------- MUSIC: SOUNDLOUD (NewPipeExtractor) ----------
+const soundcloud = require('./soundcloud');
+
+app.get('/api/music/soundcloud/search', authOptional, async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.json({ items: [] });
+    const items = await soundcloud.search(q, Math.min(Number(req.query.limit) || 20, 50));
+    res.json({ items });
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
+});
+
+app.get('/api/music/soundcloud/stream', authOptional, async (req, res) => {
+  try {
+    const url = String(req.query.url || '');
+    if (!soundcloud.isSoundCloudTrackUrl(url)) {
+      return res.status(400).json({ error: 'Ожидается ссылка на трек SoundCloud' });
+    }
+    const track = await soundcloud.resolve(url);
+    const out = {
+      type: track.type,
+      duration: track.duration,
+      title: track.title,
+      artist: track.artist,
+      cover: track.cover,
+      url: track.type === 'hls' ? `/api/music/soundcloud/hls?u=${encodeURIComponent(track.url)}` : track.url,
+    };
+    res.json(out);
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
+});
+
+app.get('/api/music/soundcloud/hls', authOptional, async (req, res) => {
+  try {
+    const result = await soundcloud.proxyHls(String(req.query.u || ''), req.headers.range);
+    res.status(result.status).set(result.headers).send(result.body);
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
 });
 
 // ---------- VIDEO ----------

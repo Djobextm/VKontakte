@@ -11,7 +11,65 @@ const state = {
 };
 
 let audio = null;
+let hls = null;
+let playToken = 0;
 const listeners = new Set();
+
+// Треки SoundCloud приходят ссылками на страницу, которую плеер не играет
+// напрямую: перед воспроизведением сервер отдаёт прямой поток или HLS-плейлист.
+const SC_URL_RE = /^https:\/\/(www\.)?soundcloud\.com\//;
+export const isSoundCloudUrl = (u) => SC_URL_RE.test(u || '');
+
+function destroyHls() {
+  if (hls) {
+    hls.destroy();
+    hls = null;
+  }
+}
+
+async function attachSource(track) {
+  const a = ensure();
+  const token = ++playToken;
+  destroyHls();
+  let url = track.url;
+  let isHls = false;
+  if (isSoundCloudUrl(url)) {
+    try {
+      const r = await fetch(`/api/music/soundcloud/stream?url=${encodeURIComponent(url)}`);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Не удалось получить поток');
+      if (token !== playToken) return;
+      url = data.url;
+      isHls = data.type === 'hls';
+      if (data.duration && !track.duration) {
+        track.duration = data.duration;
+        state.duration = data.duration;
+      }
+    } catch (e) {
+      state.playing = false;
+      emit();
+      return;
+    }
+  }
+  const nativeHls = a.canPlayType('application/vnd.apple.mpegurl');
+  if (isHls && !nativeHls) {
+    try {
+      const { default: Hls } = await import('hls.js');
+      if (token !== playToken) return;
+      if (Hls.isSupported()) {
+        hls = new Hls({ maxBufferLength: 30 });
+        hls.loadSource(url);
+        hls.attachMedia(a);
+        a.play().catch(() => {});
+        return;
+      }
+    } catch (e) {
+      if (token !== playToken) return;
+    }
+  }
+  a.src = url;
+  a.play().catch(() => {});
+}
 
 function ensure() {
   if (audio) return audio;
@@ -52,10 +110,11 @@ export function play(track, queue = []) {
   state.track = track;
   state.queue = queue.length ? queue : [track];
   state.currentTime = 0;
-  state.duration = 0;
-  a.src = track.url;
-  a.play().catch(() => {});
+  state.duration = track.duration || 0;
+  a.pause();
+  state.playing = false;
   emit();
+  attachSource(track);
 }
 
 export function toggle() {
@@ -120,6 +179,7 @@ export function usePlayer() {
 export function useAudioDuration(url) {
   const [duration, setDuration] = useState(0);
   useEffect(() => {
+    if (!url || isSoundCloudUrl(url)) return undefined;
     let alive = true;
     const a = new Audio();
     a.preload = 'metadata';

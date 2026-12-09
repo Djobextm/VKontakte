@@ -687,6 +687,13 @@ input, textarea { font-family: inherit; }
   font-size: 18px;
   flex-shrink: 0;
 }
+.track-row__coverimg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
 .track-row__play {
   width: 34px;
   height: 34px;
