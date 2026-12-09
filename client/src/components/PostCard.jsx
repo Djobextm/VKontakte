@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, timeAgo } from '../api';
 import Avatar from './Avatar';
+import { IconHeart, IconComment } from './icons';
 import Verified from './Verified';
 import { useApp } from '../App';
 
@@ -93,7 +94,7 @@ function Comments({ post }) {
             <div className="row" style={{ gap: 8 }}>
               <span className="muted" style={{ fontSize: 12 }}>{timeAgo(c.createdAt)}</span>
               <button className="post__action" style={{ padding: '0 4px', fontSize: 11.5, color: c.liked ? 'var(--danger)' : undefined }} onClick={() => likeComment(c.id)}>
-                {c.liked ? '❤️' : '🤍'} {c.likesCount ?? c.likes?.length ?? 0}
+                <IconHeart liked={c.liked} size={14} /> {c.likesCount ?? c.likes?.length ?? 0}
               </button>
               <button className="post__action" style={{ padding: '0 4px', fontSize: 11.5 }} onClick={() => setReplyTo(c)}>Ответить</button>
             </div>
@@ -204,10 +205,10 @@ export default function PostCard({ post, onChanged }) {
       <PostAttachments attachments={post.attachments} />
       <div className="post__actions">
         <button className={`post__action${liked ? ' liked' : ''}`} onClick={toggleLike}>
-          {liked ? '❤️' : '🤍'} {likes}
+          <IconHeart liked={liked} /> {likes}
         </button>
         <button className="post__action" onClick={() => setShowComments((v) => !v)}>
-          💬 {post.comments}
+          <IconComment /> {post.comments}
         </button>
         <button className="post__action" onClick={repost}>
           ↪ {post.reposts}

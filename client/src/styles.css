@@ -793,3 +793,56 @@ input, textarea { font-family: inherit; }
 
 .dark .music-list { background: var(--card); }
 .dark .track-row:hover { background: var(--bg2); }
+
+/* ---------- v5b: animated SVG icons ---------- */
+.icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.icon-heart { color: inherit; transition: color 0.15s ease, transform 0.15s ease; }
+.icon-heart--liked { color: #ff3347; animation: heart-pop 0.45s cubic-bezier(0.18, 1.4, 0.4, 1); }
+@keyframes heart-pop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+button:hover > .icon-heart, .track-act:hover > .icon-heart { transform: scale(1.12); }
+
+.playerbar__btn--play .icon { width: 15px; height: 15px; }
+.playerbar__playicon { margin-left: 2px; }
+.playerbar__btn { display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s ease, color 0.15s ease; }
+.playerbar__btn:active { transform: scale(0.88); }
+.playerbar__btn--play:active { transform: scale(0.92); }
+.playerbar__like { display: inline-flex; align-items: center; }
+.playerbar__like.liked { animation: heart-pop 0.45s cubic-bezier(0.18, 1.4, 0.4, 1); }
+
+.icon-wave { transform-origin: center; animation: wave-pulse 1.6s ease-in-out infinite; opacity: 0.85; }
+.icon-wave--2 { animation-delay: 0.3s; }
+@keyframes wave-pulse {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.92); }
+  50% { opacity: 1; transform: scaleX(1.05); }
+}
+
+.equalizer { color: var(--accent); margin-right: 6px; }
+.eq-bar { animation: eq-bounce 0.9s ease-in-out infinite; transform-origin: center bottom; }
+.eq-bar--1 { animation-delay: 0s; }
+.eq-bar--2 { animation-delay: 0.25s; }
+.eq-bar--3 { animation-delay: 0.5s; }
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+
+.track-row__play { display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.track-row__play:hover { transform: scale(1.08); }
+.track-row__play:active { transform: scale(0.9); }
+.track-row__playicon { margin-left: 2px; }
+.track-act { display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease; }
+.track-act:active { transform: scale(0.85); }
+.track-act--added { animation: icon-in 0.35s cubic-bezier(0.18, 1.4, 0.4, 1); }
+@keyframes icon-in {
+  0% { transform: scale(0.4) rotate(-30deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.icon-check-path { animation: check-draw 0.4s ease-out both; stroke-dasharray: 24; stroke-dashoffset: 24; }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+
+.post__action { display: inline-flex; align-items: center; gap: 5px; }
+.post__action .icon-heart--liked { animation: heart-pop 0.45s cubic-bezier(0.18, 1.4, 0.4, 1); }

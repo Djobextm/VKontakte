@@ -1,6 +1,7 @@
 import { usePlayer, toggle, next, prev, seek, setVolume } from '../player';
 import { api } from '../api';
 import { useState } from 'react';
+import { IconHeart, IconPlay, IconPause, IconPrev, IconNext, IconVolume, IconNote } from './icons';
 
 function fmt(t) {
   if (!t || !isFinite(t)) return '0:00';
@@ -29,18 +30,20 @@ export default function PlayerBar() {
   return (
     <div className="playerbar">
       <div className="playerbar__left">
-        <button className="playerbar__btn" onClick={prev} title="Предыдущий">⏮</button>
+        <button className="playerbar__btn" onClick={prev} title="Предыдущий"><IconPrev /></button>
         <button className="playerbar__btn playerbar__btn--play" onClick={toggle} title={playing ? 'Пауза' : 'Играть'}>
-          {playing ? '⏸' : '▶'}
+          {playing ? <IconPause /> : <IconPlay className="playerbar__playicon" />}
         </button>
-        <button className="playerbar__btn" onClick={next} title="Следующий">⏭</button>
-        <div className="playerbar__cover">♪</div>
+        <button className="playerbar__btn" onClick={next} title="Следующий"><IconNext /></button>
+        <div className="playerbar__cover"><IconNote /></div>
         <div className="playerbar__meta">
           <div className="playerbar__title">{track.title}</div>
           <div className="playerbar__artist">{track.artist}</div>
         </div>
         {track.dbId && (
-          <button className={'playerbar__like' + (liked ? ' liked' : '')} onClick={like} title="Мне нравится">❤</button>
+          <button className={'playerbar__like' + (liked ? ' liked' : '')} onClick={like} title="Мне нравится">
+            <IconHeart liked={liked} />
+          </button>
         )}
       </div>
       <div className="playerbar__center">
@@ -57,7 +60,7 @@ export default function PlayerBar() {
         <span className="playerbar__time">{fmt(duration)}</span>
       </div>
       <div className="playerbar__right">
-        <span className="playerbar__vol-icon">🔊</span>
+        <span className="playerbar__vol-icon"><IconVolume /></span>
         <input
           className="playerbar__vol"
           type="range"

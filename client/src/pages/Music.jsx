@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { api } from '../api';
 import { usePlayer, play, useAudioDuration } from '../player';
+import { IconHeart, IconPlay, IconPause, IconPlus, IconCheck, IconTrash, IconNote, Equalizer } from '../components/icons';
 
 function fmt(t) {
   if (!t || !isFinite(t)) return '';
@@ -30,16 +31,19 @@ function TrackRow({ track, queue, current, playing, onPlay, actions, showDuratio
   const active = current && current.url === track.url;
   return (
     <div className={'track-row' + (active ? ' track-row--active' : '')}>
-      <div className="track-row__cover" style={coverStyle(track.id)}>♪</div>
+      <div className="track-row__cover" style={coverStyle(track.id)}><IconNote /></div>
       <button
         className={'track-row__play' + (active && playing ? ' track-play--active' : '')}
         onClick={() => onPlay(track)}
         title={active && playing ? 'Пауза' : 'Слушать'}
       >
-        {active && playing ? '❚❚' : '▶'}
+        {active && playing ? <IconPause /> : <IconPlay className="track-row__playicon" />}
       </button>
       <div className="track-row__meta">
-        <div className="track-row__title">{track.title}</div>
+        <div className="track-row__title">
+          {active && playing && <Equalizer className="track-row__eq" />}
+          {track.title}
+        </div>
         <div className="track-row__artist">{track.artist}</div>
       </div>
       <div className="track-row__actions">
@@ -170,15 +174,15 @@ export default function Music() {
                       title="Мне нравится"
                       onClick={() => like(tr.id)}
                     >
-                      ❤
+                      <IconHeart liked={tr.liked} />
                     </button>
                   )}
                   {tr.catalog && !tr.addedInMine && (
-                    <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}>➕</button>
+                    <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
                   )}
-                  {tr.catalog && tr.addedInMine && <span className="track-act track-act--added" title="У вас в музыке">✓</span>}
+                  {tr.catalog && tr.addedInMine && <span className="track-act track-act--added" title="У вас в музыке"><IconCheck /></span>}
                   {!tr.catalog && tr.mine && (
-                    <button className="track-act" title="Удалить" onClick={() => remove(tr.id)}>🗑</button>
+                    <button className="track-act" title="Удалить" onClick={() => remove(tr.id)}><IconTrash /></button>
                   )}
                 </>
               )}

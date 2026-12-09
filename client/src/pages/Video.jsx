@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { IconHeart } from '../components/icons';
 import { api } from '../api';
 
 export default function Video() {
@@ -61,7 +62,7 @@ export default function Video() {
               <div className="muted" style={{ fontSize: 12.5 }}>автор: {v.author?.fullName}</div>
               <div className="row" style={{ marginTop: 4 }}>
                 <button className="post__action" style={{ padding: '2px 6px', color: v.liked ? 'var(--danger)' : undefined }} onClick={() => like(v)}>
-                  {v.liked ? '❤️' : '🤍'} {v.likesCount}
+                  <IconHeart liked={v.liked} /> {v.likesCount}
                 </button>
                 <span className="muted" style={{ fontSize: 12.5, padding: '2px 6px' }}>👁 {v.views || 0}</span>
               </div>

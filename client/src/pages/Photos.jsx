@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { IconHeart } from '../components/icons';
 import { api, timeAgo } from '../api';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
@@ -92,7 +93,7 @@ export default function Photos() {
           <div className="photo-viewer-wrap" onClick={(e) => e.stopPropagation()}>
             <img src={viewer.url} alt="" style={{ maxHeight: '90vh', maxWidth: '100%' }} />
             <div className="photo-viewer-bar">
-              <button onClick={like}>{viewer.liked ? '❤️' : '🤍'} {viewer.likesCount}</button>
+              <button onClick={like}><IconHeart liked={viewer.liked} /> {viewer.likesCount}</button>
               <button>💬 {comments.length}</button>
               {isMine && <button onClick={removePhoto}>🗑 Удалить</button>}
             </div>
