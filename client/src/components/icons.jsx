@@ -136,3 +136,13 @@ export function Equalizer({ size = 16, className = '' }) {
     </svg>
   );
 }
+
+export function IconLyrics({ size = 16, className = '' }) {
+  return (
+    <svg {...base(size)} className={className}>
+      <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M5.5 11.5C5.5 15.1 8.4 18 12 18C15.6 18 18.5 15.1 18.5 11.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M12 18V21M8.5 21H15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}

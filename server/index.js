@@ -1149,6 +1149,7 @@ app.get('/api/audios', authOptional, (req, res) => {
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((a) => ({
         ...a,
+        lyrics: (MUSIC_CATALOG.find((c) => c.url === a.url) || {}).lyrics || null,
         author: publicUser(userById(a.authorId)),
         likesCount: (a.likes || []).length,
         liked: (a.likes || []).includes(req.user ? req.user.id : -1),
@@ -1216,21 +1217,83 @@ app.delete('/api/audios/:id', authRequired, (req, res) => {
 });
 
 // ---------- MUSIC CATALOG ----------
+function lyricLines(starts) {
+  return starts.map(([time, text], i) => {
+    const next = starts[i + 1] ? starts[i + 1][0] : time + 9;
+    const words = text.split(' ');
+    const per = (next - time) / words.length;
+    return {
+      time,
+      words: words.map((w, j) => ({ t: Math.round((time + j * per) * 100) / 100, w })),
+    };
+  });
+}
+
+const LYRIC_SETS = {
+  night: lyricLines([
+    [6, 'Город гасит окна один за другим'],
+    [15, 'Мы идём по проспекту вдвоём'],
+    [24, 'Свет фар рисует тени на мокром асфальте'],
+    [34, 'И часы на башне бьют о семи'],
+    [43, 'Ночь нас укрывает своим полотном'],
+    [52, 'Фонари оставляют след'],
+    [61, 'Ты смеёшься и эхо плывёт над рекой'],
+    [70, 'В этом городе нам крыши нет'],
+    [80, 'Пусть горят фонари'],
+    [88, 'Пусть звенит тишина'],
+    [96, 'Эта ночь для двоих нас дана'],
+    [105, 'Мы идём до утра'],
+    [113, 'Пока не зажжётся заря'],
+    [121, 'И уносит нас прочь города волна'],
+  ]),
+  road: lyricLines([
+    [7, 'Дорога стелется под колёса'],
+    [16, 'За окнами летний дождь'],
+    [25, 'Мы едем туда где нас ждёт солнце'],
+    [34, 'И назад поворотов нет'],
+    [44, 'Дворники считают капли'],
+    [53, 'Радио шепчет о главном'],
+    [62, 'Я держу руль ты держишь меня'],
+    [71, 'И этого достаточно нам'],
+    [81, 'Вперёд по заданной звезде'],
+    [90, 'Сквозь грозы и ливни вперёд'],
+    [99, 'Куда бы дорога ни привела'],
+    [108, 'Там где ты там и я'],
+    [117, 'И летит под капотом душа'],
+  ]),
+  stars: lyricLines([
+    [5, 'Мы лежим на крыше смотрим в небеса'],
+    [14, 'Считаем звезды до утра'],
+    [23, 'Каждая сгоревшая значит желание'],
+    [32, 'Значит где-то ждёт нас весна'],
+    [42, 'Ты рисуешь пальцем созвездья'],
+    [51, 'Я придумываю им имена'],
+    [60, 'И город внизу уснул в облаках'],
+    [69, 'Только нам не спится давно'],
+    [79, 'Свети моя звезда'],
+    [87, 'Не гасни вдалеке'],
+    [95, 'Держи меня в своей руке'],
+    [104, 'Мы долетим туда'],
+    [112, 'Где сбываются мечты'],
+    [120, 'Только ты только я и мечты'],
+  ]),
+};
+
 const MUSIC_CATALOG = [
-  { key: 'cat-1', title: 'SoundHelix Song 1', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-  { key: 'cat-2', title: 'SoundHelix Song 2', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-  { key: 'cat-3', title: 'SoundHelix Song 3', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
+  { key: 'cat-1', title: 'SoundHelix Song 1', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' , lyrics: LYRIC_SETS.night },
+  { key: 'cat-2', title: 'SoundHelix Song 2', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' , lyrics: LYRIC_SETS.road },
+  { key: 'cat-3', title: 'SoundHelix Song 3', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' , lyrics: LYRIC_SETS.stars },
   { key: 'cat-4', title: 'SoundHelix Song 4', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
   { key: 'cat-5', title: 'SoundHelix Song 5', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' },
   { key: 'cat-6', title: 'SoundHelix Song 6', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3' },
   { key: 'cat-7', title: 'SoundHelix Song 7', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3' },
   { key: 'cat-8', title: 'SoundHelix Song 8', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3' },
-  { key: 'cat-9', title: 'Carefree', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3' },
-  { key: 'cat-10', title: 'Wallpaper', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3' },
+  { key: 'cat-9', title: 'Carefree', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3' , lyrics: LYRIC_SETS.night },
+  { key: 'cat-10', title: 'Wallpaper', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3' , lyrics: LYRIC_SETS.road },
   { key: 'cat-11', title: 'Fretless', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Fretless.mp3' },
   { key: 'cat-12', title: 'George Street Shuffle', artist: 'Kevin MacLeod', genre: 'Джаз', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/George%20Street%20Shuffle.mp3' },
   { key: 'cat-13', title: 'Beauty Flow', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Beauty%20Flow.mp3' },
-  { key: 'cat-14', title: 'Pamgaea', artist: 'Kevin MacLeod', genre: 'Электронная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pamgaea.mp3' },
+  { key: 'cat-14', title: 'Pamgaea', artist: 'Kevin MacLeod', genre: 'Электронная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pamgaea.mp3' , lyrics: LYRIC_SETS.stars },
   { key: 'cat-15', title: 'Sardana', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sardana.mp3' },
   { key: 'cat-16', title: 'Aerosol of my Love', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Aerosol%20of%20my%20Love.mp3' },
 ];
@@ -1246,6 +1309,7 @@ app.get('/api/audios/catalog', authOptional, (req, res) => {
       artist: c.artist,
       genre: c.genre,
       url: c.url,
+      lyrics: c.lyrics || null,
       addedInMine: mineIds.includes(c.url),
       order: i,
     }))
