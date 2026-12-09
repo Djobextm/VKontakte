@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api';
 import { connectSocket, disconnectSocket } from './socket';
+import { restoreKeys } from './crypto';
 
 import Header from './components/Header';
 import Sidenav from './components/Sidenav';
@@ -77,6 +78,10 @@ export default function App() {
   useEffect(() => {
     refresh().finally(() => setLoading(false));
   }, [refresh]);
+
+  useEffect(() => {
+    if (me?.id) restoreKeys(me.id);
+  }, [me?.id]);
 
   useEffect(() => {
     if (!me) return;

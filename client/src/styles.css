@@ -1166,3 +1166,15 @@ button:hover > .icon-heart, .track-act:hover > .icon-heart { transform: scale(1.
   50% { opacity: 1; }
 }
 .dark .playerbar-lyrics { background: #232324; }
+
+// ---------- E2E-шифрование: замки ----------
+.chat__lock {
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--accent);
+  opacity: 0.8;
+}
+.msg__lock {
+  opacity: 0.5;
+  margin-left: 4px;
+}

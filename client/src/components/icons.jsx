@@ -137,6 +137,16 @@ export function Equalizer({ size = 16, className = '' }) {
   );
 }
 
+export function IconLock({ size = 14, className = '' }) {
+  return (
+    <svg {...base(size)} className={`icon-lock ${className}`}>
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M8 10.5V8a4 4 0 1 1 8 0v2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="15.2" r="1.4" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconLyrics({ size = 16, className = '' }) {
   return (
     <svg {...base(size)} className={className}>

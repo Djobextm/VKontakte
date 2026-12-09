@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { ensureKeys } from '../crypto';
 import { useApp } from '../App';
 
 export default function Register() {
@@ -17,6 +18,7 @@ export default function Register() {
     setError('');
     try {
       const r = await api('/auth/register', { method: 'POST', body: form });
+      await ensureKeys(form.password, r.token, r.user.id).catch(() => {});
       login(r.token, r.user);
     } catch (err) {
       setError(err.message);

@@ -894,9 +894,16 @@ function conversationPayload(conv, meId) {
         })();
   const avatar =
     conv.type === 'group' ? conv.avatar : (members.find((m) => m.id !== meId) || {}).avatar || null;
+  const memberPubKeys = {};
+  memberRows.forEach((m) => {
+    const u = userById(m.userId);
+    memberPubKeys[m.userId] = (u && u.pubKey) || null;
+  });
   return {
     ...conv,
     members,
+    memberPubKeys,
+    encKeys: (conv.encKeys || []).filter((k) => k.userId === meId),
     lastMessage: last,
     unread,
     title,
@@ -961,7 +968,7 @@ app.get('/api/conversations/:id/messages', authRequired, (req, res) => {
       const replyToMsg = m.replyTo
         ? (() => {
             const r = db.messages.find((x) => x.id === m.replyTo);
-            return r ? { id: r.id, text: r.text, author: publicUser(userById(r.authorId)) } : null;
+            return r ? { id: r.id, text: r.text, iv: r.iv || null, encrypted: !!r.encrypted, author: publicUser(userById(r.authorId)) } : null;
           })()
         : null;
       return { ...m, author: publicUser(userById(m.authorId)), forwarded: fwd, replyTo: replyToMsg };
@@ -987,6 +994,8 @@ app.post('/api/conversations/:id/messages', authRequired, (req, res) => {
     conversationId: convId,
     authorId: req.user.id,
     text: req.body.text || '',
+    encrypted: !!req.body.encrypted,
+    iv: req.body.iv || null,
     attachments: req.body.attachments || [],
     forwarded: req.body.forwarded || null,
     replyTo: Number(req.body.replyTo) || null,
@@ -1013,7 +1022,7 @@ app.get('/api/messages/search', authRequired, (req, res) => {
   if (!q) return res.json([]);
   const myConvIds = db.conversationMembers.filter((m) => m.userId === req.user.id).map((m) => m.conversationId);
   const found = db.messages
-    .filter((m) => myConvIds.includes(m.conversationId) && m.text.toLowerCase().includes(q))
+    .filter((m) => myConvIds.includes(m.conversationId) && !m.encrypted && m.text.toLowerCase().includes(q))
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 30)
     .map((m) => {
@@ -1028,6 +1037,8 @@ app.put('/api/messages/:id', authRequired, (req, res) => {
   const m = db.messages.find((x) => x.id === Number(req.params.id));
   if (!m || m.authorId !== req.user.id) return res.status(403).json({ error: 'Нет прав' });
   m.text = req.body.text;
+  if (req.body.iv !== undefined) m.iv = req.body.iv || null;
+  if (req.body.encrypted !== undefined) m.encrypted = !!req.body.encrypted;
   m.edited = true;
   save();
   io.to(`conv:${m.conversationId}`).emit('message:edit', { ...m, author: publicUser(req.user) });
@@ -1059,6 +1070,45 @@ app.post('/api/messages/:id/react', authRequired, (req, res) => {
   save();
   io.to(`conv:${m.conversationId}`).emit('message:react', { id: m.id, reactions: m.reactions });
   res.json({ reactions: m.reactions });
+});
+
+// ---------- CRYPTO: E2E key exchange ----------
+app.get('/api/crypto/me', authRequired, (req, res) => {
+  res.json({ publicKey: req.user.pubKey || null, encPriv: req.user.encPriv || null });
+});
+
+app.post('/api/crypto/keys', authRequired, (req, res) => {
+  const { publicKey, encPriv } = req.body;
+  if (!publicKey || typeof publicKey !== 'string') return res.status(400).json({ error: 'publicKey обязателен' });
+  req.user.pubKey = publicKey;
+  req.user.encPriv =
+    encPriv && encPriv.salt && encPriv.wrapped && encPriv.wrappedIv
+      ? { salt: String(encPriv.salt), wrapped: String(encPriv.wrapped), wrappedIv: String(encPriv.wrappedIv) }
+      : null;
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/crypto/public/:id', authRequired, (req, res) => {
+  const u = userById(Number(req.params.id));
+  res.json({ publicKey: (u && u.pubKey) || null });
+});
+
+app.post('/api/conversations/:id/keys', authRequired, (req, res) => {
+  const db = get();
+  const conv = db.conversations.find((c) => c.id === Number(req.params.id));
+  const isMember = conv && db.conversationMembers.some((m) => m.conversationId === conv.id && m.userId === req.user.id);
+  if (!isMember) return res.status(403).json({ error: 'Нет доступа' });
+  const keys = (Array.isArray(req.body.keys) ? req.body.keys : [])
+    .filter((k) => Number(k.userId) && k.wrapped && k.wrappedIv)
+    .map((k) => ({ userId: Number(k.userId), byId: req.user.id, wrapped: String(k.wrapped), wrappedIv: String(k.wrappedIv) }));
+  const ids = new Set(keys.map((k) => k.userId));
+  conv.encKeys = [...(conv.encKeys || []).filter((k) => !ids.has(k.userId)), ...keys];
+  save();
+  db.conversationMembers
+    .filter((m) => m.conversationId === conv.id && m.userId !== req.user.id)
+    .forEach((m) => io.to(`user:${m.userId}`).emit('conversation:update', conversationPayload(conv, m.userId)));
+  res.json({ ok: true });
 });
 
 // ---------- MEDIA: albums/photos ----------

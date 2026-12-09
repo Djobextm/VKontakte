@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { ensureKeys } from '../crypto';
 import { useApp } from '../App';
 
 export default function Login() {
@@ -28,6 +29,7 @@ export default function Login() {
         setError('');
         return;
       }
+      await ensureKeys(password, r.token, r.user.id).catch(() => {});
       login(r.token, r.user);
     } catch (err) {
       if (err.data?.code === 'banned') setBan(err.data.ban);
@@ -43,6 +45,7 @@ export default function Login() {
     setError('');
     try {
       const r = await api('/auth/restore', { method: 'POST', body: { email, password } });
+      await ensureKeys(password, r.token, r.user.id).catch(() => {});
       login(r.token, r.user);
     } catch (err) {
       if (err.data?.code === 'banned') setBan(err.data.ban);
