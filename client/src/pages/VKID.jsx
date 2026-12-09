@@ -28,6 +28,7 @@ export default function VKID() {
   const [apps, setApps] = useState([]);
   const [codes, setCodes] = useState([]);
   const [msg, setMsg] = useState('');
+  const [exitAsk, setExitAsk] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState({});
@@ -215,7 +216,7 @@ export default function VKID() {
               {m.label}
             </button>
           ))}
-          <button className="vkid-menu__item" onClick={logout}><span className="vkid-menu__icon"><IconDoor size={16} /></span>Выйти</button>
+          <button className="vkid-menu__item" onClick={() => setExitAsk(true)}><span className="vkid-menu__icon"><IconDoor size={16} /></span>Выйти</button>
           <button className="vkid-menu__item" onClick={() => navigate('/')}><span className="vkid-menu__icon"><IconBack size={16} /></span>Вернуться в Связь</button>
         </aside>
         <main className="vkid-content">
@@ -423,6 +424,21 @@ export default function VKID() {
           )}
         </main>
       </div>
+      {exitAsk && (
+        <div className="modal-overlay" onClick={() => setExitAsk(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 360 }}>
+            <div className="modal__head">
+              <b>Выход</b>
+              <button className="modal__close" onClick={() => setExitAsk(false)}>✕</button>
+            </div>
+            <p style={{ margin: '0 0 16px' }}>Вы действительно хотите выйти из аккаунта SVYAZ ID?</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setExitAsk(false)}>Отмена</button>
+              <button className="btn admin-danger" onClick={logout}>Выйти</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
