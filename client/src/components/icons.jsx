@@ -527,3 +527,11 @@ export function IconShield({ size = 18, className = '' }) {
     </svg>
   );
 }
+
+export function IconChevronDown({ size = 20, className = '' }) {
+  return (
+    <svg {...base(size)} className={`ai ${className}`}>
+      <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
