@@ -29,6 +29,9 @@ const empty = () => ({
   notes: [],
   gifts: [],
   docs: [],
+  sessions: [],
+  loginHistory: [],
+  transactions: [],
   counters: { id: 1 },
 });
 

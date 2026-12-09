@@ -41,6 +41,8 @@ const publicUser = (u) =>
     city: u.city,
     birthday: u.birthday,
     bio: u.bio,
+    verified: !!u.verified,
+    isAdmin: u.role === 'admin',
   };
 
 const userById = (id) => get().users.find((u) => u.id === Number(id));
@@ -55,6 +57,44 @@ function areFriends(a, b) {
   return get().friendships.some(
     (f) => (f.userId === a && f.friendId === b) || (f.userId === b && f.friendId === a)
   );
+}
+
+function deviceFromUA(ua) {
+  ua = ua || '';
+  if (/mobile|android|iphone|ipad/i.test(ua)) return 'Мобильное устройство';
+  if (/windows/i.test(ua)) return 'Windows ПК';
+  if (/mac os|macintosh/i.test(ua)) return 'Mac';
+  if (/linux/i.test(ua)) return 'Linux ПК';
+  return 'Неизвестное устройство';
+}
+
+function createSession(user, req) {
+  const ua = req.headers['user-agent'] || '';
+  const s = {
+    id: 's' + nextId(),
+    userId: user.id,
+    ua,
+    ip: req.ip || '',
+    device: deviceFromUA(ua),
+    createdAt: Date.now(),
+    lastActive: Date.now(),
+    terminated: false,
+  };
+  get().sessions.push(s);
+  return s;
+}
+
+function logHistory(user, type, req) {
+  const ua = req?.headers['user-agent'] || '';
+  get().loginHistory.push({
+    id: nextId(),
+    userId: user.id,
+    type,
+    device: deviceFromUA(ua),
+    ip: (req && req.ip) || '',
+    createdAt: Date.now(),
+  });
+  save();
 }
 
 function isBlocked(a, b) {
@@ -84,21 +124,61 @@ app.post('/api/auth/register', async (req, res) => {
     avatar: null, status: '', city: '', birthday: '', bio: '',
     interests: '', favMusic: '', favFilms: '', favBooks: '', activities: '', education: '', career: '', website: '',
     privacy: 'all', blocked: [],
+    role: get().users.length === 0 ? 'admin' : 'user',
+    verified: false,
+    isBlocked: false,
+    twoFA: false,
+    reserveCodes: [],
+    phone: '',
+    sex: '',
+    notifSettings: { comments: true, likes: true, messages: true, friends: true, mentions: true, events: true, sound: true, email: true },
+    cards: [],
+    apps: [{ name: 'Связь', connectedAt: Date.now() }],
     lastSeen: Date.now(),
   };
   get().users.push(user);
+  const session = createSession(user, req);
+  logHistory(user, 'Регистрация', req);
   save();
-  res.json({ token: sign(user), user: publicUser(user) });
+  res.json({ token: sign(user, session.id), user: { ...publicUser(user), email: user.email } });
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  const { email, password, code } = req.body;
+  const user = get().users.find((u) => u.email === String(email).toLowerCase());
+  if (!user || !(await bcrypt.compare(password || '', user.password)))
+    return res.status(400).json({ error: 'Неверный email или пароль' });
+  if (user.isBlocked)
+    return res.status(403).json({ error: 'Аккаунт заблокирован администратором' });
+  if (user.twoFA) {
+    if (!code) {
+      user.pendingCode = String(Math.floor(100000 + Math.random() * 900000));
+      save();
+      return res.json({ need2fa: true, email: user.email, demoCode: user.pendingCode });
+    }
+    if (String(code) !== String(user.pendingCode || '')) {
+      user.pendingCode = String(Math.floor(100000 + Math.random() * 900000));
+      save();
+      return res.status(400).json({ need2fa: true, email: user.email, error: 'Неверный код', demoCode: user.pendingCode });
+    }
+    user.pendingCode = null;
+  }
+  user.lastSeen = Date.now();
+  const session = createSession(user, req);
+  logHistory(user, 'Вход', req);
+  save();
+  res.json({ token: sign(user, session.id), user: { ...publicUser(user), email: user.email } });
+});
+
+app.post('/api/auth/2fa/prepare', async (req, res) => {
   const { email, password } = req.body;
   const user = get().users.find((u) => u.email === String(email).toLowerCase());
   if (!user || !(await bcrypt.compare(password || '', user.password)))
     return res.status(400).json({ error: 'Неверный email или пароль' });
-  user.lastSeen = Date.now();
+  if (!user.twoFA) return res.status(400).json({ error: 'Двухфакторная аутентификация не включена' });
+  user.pendingCode = String(Math.floor(100000 + Math.random() * 900000));
   save();
-  res.json({ token: sign(user), user: publicUser(user) });
+  res.json({ ok: true, demoCode: user.pendingCode });
 });
 
 // ---------- USERS ----------
@@ -517,6 +597,7 @@ app.get('/api/bookmarks', authRequired, (req, res) => {
 // ---------- communities ----------
 const communityPayload = (c, user) => ({
   ...c,
+  verified: !!c.verified,
   membersCount: get().communityMembers.filter((m) => m.communityId === c.id).length,
   isMember: user ? get().communityMembers.some((m) => m.communityId === c.id && m.userId === user.id) : false,
 });
@@ -1295,6 +1376,320 @@ app.get('/api/search', authOptional, (req, res) => {
     communities: db.communities.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 10),
     posts: db.posts.filter((p) => p.text.toLowerCase().includes(q)).slice(0, 10).map(hydratePost),
   });
+});
+
+// ---------- VK ID ----------
+const vkidMe = (u) => ({
+  id: u.id,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  fullName: `${u.firstName} ${u.lastName}`,
+  email: u.email,
+  phone: u.phone || '',
+  birthday: u.birthday || '',
+  sex: u.sex || '',
+  avatar: u.avatar,
+  verified: !!u.verified,
+  twoFA: !!u.twoFA,
+  emailConfirmed: true,
+});
+
+app.get('/api/vkid', authRequired, (req, res) => res.json(vkidMe(req.user)));
+
+app.put('/api/vkid/profile', authRequired, (req, res) => {
+  ['firstName', 'lastName', 'phone', 'sex', 'birthday'].forEach((f) => {
+    if (req.body[f] !== undefined) req.user[f] = req.body[f];
+  });
+  logHistory(req.user, 'Изменение личных данных', req);
+  save();
+  res.json(vkidMe(req.user));
+});
+
+app.post('/api/vkid/password', authRequired, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!(await bcrypt.compare(currentPassword || '', req.user.password)))
+    return res.status(400).json({ error: 'Текущий пароль неверный' });
+  if (!newPassword || String(newPassword).length < 6)
+    return res.status(400).json({ error: 'Пароль должен быть не короче 6 символов' });
+  req.user.password = await bcrypt.hash(newPassword, 10);
+  get().sessions.forEach((s) => {
+    if (s.userId === req.user.id && s.id !== req.sessionId) s.terminated = true;
+  });
+  logHistory(req.user, 'Пароль изменён', req);
+  save();
+  res.json({ ok: true });
+});
+
+app.post('/api/vkid/2fa', authRequired, async (req, res) => {
+  const { enabled, password } = req.body;
+  if (enabled) {
+    req.user.twoFA = true;
+    req.user.pendingCode = null;
+    req.user.reserveCodes = Array.from({ length: 10 }, () =>
+      Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase()
+    );
+  } else {
+    if (!(await bcrypt.compare(password || '', req.user.password)))
+      return res.status(400).json({ error: 'Неверный пароль' });
+    req.user.twoFA = false;
+    req.user.reserveCodes = [];
+  }
+  logHistory(req.user, enabled ? 'Включена двухфакторная аутентификация' : 'Выключена двухфакторная аутентификация', req);
+  save();
+  res.json({ ok: true, twoFA: req.user.twoFA, codes: req.user.reserveCodes });
+});
+
+app.get('/api/vkid/codes', authRequired, (req, res) => {
+  res.json({ codes: req.user.reserveCodes || [] });
+});
+
+app.post('/api/vkid/codes/regenerate', authRequired, (req, res) => {
+  req.user.reserveCodes = Array.from({ length: 10 }, () =>
+    Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase()
+  );
+  save();
+  res.json({ codes: req.user.reserveCodes });
+});
+
+app.get('/api/vkid/sessions', authRequired, (req, res) => {
+  const list = get()
+    .sessions.filter((s) => s.userId === req.user.id && !s.terminated)
+    .sort((a, b) => b.lastActive - a.lastActive)
+    .map((s) => ({ id: s.id, device: s.device, ua: s.ua, ip: s.ip, createdAt: s.createdAt, lastActive: s.lastActive, current: s.id === req.sessionId }));
+  res.json(list);
+});
+
+app.delete('/api/vkid/sessions/others', authRequired, (req, res) => {
+  let n = 0;
+  get().sessions.forEach((s) => {
+    if (s.userId === req.user.id && !s.terminated && s.id !== req.sessionId) {
+      s.terminated = true;
+      n++;
+    }
+  });
+  logHistory(req.user, `Завершены другие сессии (${n})`, req);
+  save();
+  res.json({ ok: true, ended: n });
+});
+
+app.delete('/api/vkid/sessions/:id', authRequired, (req, res) => {
+  const s = get().sessions.find((x) => x.id === req.params.id && x.userId === req.user.id);
+  if (!s) return res.status(404).json({ error: 'Сессия не найдена' });
+  s.terminated = true;
+  const isCurrent = s.id === req.sessionId;
+  logHistory(req.user, 'Завершена сессия', req);
+  save();
+  res.json({ ok: true, current: isCurrent });
+});
+
+app.get('/api/vkid/history', authRequired, (req, res) => {
+  res.json(
+    get()
+      .loginHistory.filter((h) => h.userId === req.user.id)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 50)
+  );
+});
+
+app.get('/api/vkid/notifications', authRequired, (req, res) => {
+  res.json(req.user.notifSettings || { comments: true, likes: true, messages: true, friends: true, mentions: true, events: true, sound: true, email: true });
+});
+
+app.put('/api/vkid/notifications', authRequired, (req, res) => {
+  const cur = req.user.notifSettings || {};
+  req.user.notifSettings = { ...cur, ...req.body };
+  save();
+  res.json(req.user.notifSettings);
+});
+
+app.get('/api/vkid/payments', authRequired, (req, res) => {
+  const tx = get()
+    .transactions.filter((t) => t.userId === req.user.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const balance = tx.reduce((s, t) => s + t.amount, 0);
+  res.json({ cards: req.user.cards || [], transactions: tx.slice(0, 50), balance });
+});
+
+app.post('/api/vkid/cards', authRequired, (req, res) => {
+  const digits = String(req.body.number || '').replace(/\D/g, '');
+  if (digits.length < 12) return res.status(400).json({ error: 'Введите корректный номер карты' });
+  if ((req.user.cards || []).length >= 5) return res.status(400).json({ error: 'Максимум 5 карт' });
+  const card = { id: nextId(), last4: digits.slice(-4), name: req.body.name || `Карта •${digits.slice(-4)}`, addedAt: Date.now() };
+  req.user.cards = [...(req.user.cards || []), card];
+  save();
+  res.json(card);
+});
+
+app.delete('/api/vkid/cards/:id', authRequired, (req, res) => {
+  req.user.cards = (req.user.cards || []).filter((c) => c.id !== Number(req.params.id));
+  save();
+  res.json({ ok: true });
+});
+
+app.post('/api/vkid/payments/topup', authRequired, (req, res) => {
+  const amount = Math.round(Number(req.body.amount));
+  if (!amount || amount <= 0) return res.status(400).json({ error: 'Некорректная сумма' });
+  const t = { id: nextId(), userId: req.user.id, title: 'Пополнение SVYAZ Pay', amount, createdAt: Date.now() };
+  get().transactions.push(t);
+  save();
+  res.json(t);
+});
+
+app.post('/api/vkid/payments/pay', authRequired, (req, res) => {
+  const amount = Math.round(Number(req.body.amount));
+  const tx = get().transactions.filter((t) => t.userId === req.user.id);
+  const balance = tx.reduce((s, t) => s + t.amount, 0);
+  if (!amount || amount <= 0) return res.status(400).json({ error: 'Некорректная сумма' });
+  if (amount > balance) return res.status(400).json({ error: 'Недостаточно средств' });
+  const t = { id: nextId(), userId: req.user.id, title: req.body.title || 'Оплата', amount: -amount, createdAt: Date.now() };
+  get().transactions.push(t);
+  save();
+  res.json(t);
+});
+
+app.get('/api/vkid/apps', authRequired, (req, res) => res.json(req.user.apps || []));
+
+app.post('/api/vkid/apps/:name/disconnect', authRequired, (req, res) => {
+  req.user.apps = (req.user.apps || []).filter((a) => a.name !== req.params.name);
+  save();
+  res.json({ ok: true });
+});
+
+app.post('/api/vkid/apps/:name/connect', authRequired, (req, res) => {
+  if (!(req.user.apps || []).some((a) => a.name === req.params.name)) {
+    req.user.apps = [...(req.user.apps || []), { name: req.params.name, connectedAt: Date.now() }];
+    save();
+  }
+  res.json({ ok: true });
+});
+
+// ---------- ADMIN ----------
+const adminRequired = (req, res, next) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Доступ только для администраторов' });
+  next();
+};
+
+app.get('/api/admin/stats', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  res.json({
+    users: db.users.length,
+    online: db.users.filter((u) => now - (u.lastSeen || 0) < 65 * 1000).length,
+    newUsersToday: db.users.filter((u) => u.lastSeen && now - u.lastSeen < day).length,
+    posts: db.posts.length,
+    comments: db.comments.length,
+    messages: db.messages.length,
+    communities: db.communities.length,
+    photos: db.photos.length,
+    audios: db.audios.length,
+    videos: db.videos.length,
+    stories: db.stories.length,
+    docs: db.docs.length,
+    notes: db.notes.length,
+    gifts: db.gifts.length,
+    verifiedUsers: db.users.filter((u) => u.verified).length,
+    blockedUsers: db.users.filter((u) => u.isBlocked).length,
+  });
+});
+
+app.get('/api/admin/users', authRequired, adminRequired, (req, res) => {
+  const q = String(req.query.q || '').toLowerCase();
+  let list = get().users;
+  if (q) list = list.filter((u) => `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(q));
+  res.json(
+    list.slice(0, 100).map((u) => ({
+      ...publicUser(u),
+      email: u.email,
+      role: u.role || 'user',
+      isBlocked: !!u.isBlocked,
+      posts: get().posts.filter((p) => p.authorType === 'user' && p.authorId === u.id).length,
+      createdAt: u.lastSeen || null,
+    }))
+  );
+});
+
+app.post('/api/admin/users/:id/verify', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  u.verified = !!req.body.verified;
+  if (u.verified) notify(u.id, 'system', 'Ваша страница подтверждена — теперь у вас синяя галочка', `/profile/${u.id}`);
+  save();
+  res.json({ ok: true, verified: u.verified });
+});
+
+app.post('/api/admin/users/:id/block', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя заблокировать себя' });
+  u.isBlocked = !!req.body.blocked;
+  if (u.isBlocked) {
+    get().sessions.forEach((s) => {
+      if (s.userId === u.id) s.terminated = true;
+    });
+  }
+  save();
+  res.json({ ok: true, isBlocked: u.isBlocked });
+});
+
+app.post('/api/admin/users/:id/role', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя изменить свою роль' });
+  const role = req.body.role === 'admin' ? 'admin' : 'user';
+  u.role = role;
+  save();
+  res.json({ ok: true, role });
+});
+
+app.post('/api/admin/communities/:id/verify', authRequired, adminRequired, (req, res) => {
+  const c = get().communities.find((x) => x.id === Number(req.params.id));
+  if (!c) return res.status(404).json({ error: 'Сообщество не найдено' });
+  c.verified = !!req.body.verified;
+  save();
+  res.json({ ok: true, verified: c.verified });
+});
+
+app.delete('/api/admin/communities/:id', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  const id = Number(req.params.id);
+  db.communities = db.communities.filter((c) => c.id !== id);
+  db.communityMembers = db.communityMembers.filter((m) => m.communityId !== id);
+  db.posts = db.posts.filter((p) => !(p.ownerType === 'community' && p.ownerId === id));
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/posts', authRequired, adminRequired, (req, res) => {
+  res.json(get().posts.slice(-50).reverse().map(hydratePost));
+});
+
+app.delete('/api/admin/posts/:id', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  const id = Number(req.params.id);
+  db.posts = db.posts.filter((p) => p.id !== id && p.repostOf !== id);
+  db.comments = db.comments.filter((c) => c.postId !== id);
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/comments', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  res.json(
+    db.comments
+      .slice(-50)
+      .reverse()
+      .map((c) => ({ ...c, author: publicUser(userById(c.authorId)), postText: (db.posts.find((p) => p.id === c.postId) || {}).text || '' }))
+  );
+});
+
+app.delete('/api/admin/comments/:id', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  const id = Number(req.params.id);
+  db.comments = db.comments.filter((c) => c.id !== id);
+  db.photoComments = db.photoComments.filter((c) => c.id !== id);
+  save();
+  res.json({ ok: true });
 });
 
 // ---------- SOCKET.IO ----------

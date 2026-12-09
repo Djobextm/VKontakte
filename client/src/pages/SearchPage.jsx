@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api';
 import Avatar from '../components/Avatar';
 import PostCard from '../components/PostCard';
+import Verified from '../components/Verified';
 
 export default function SearchPage() {
   const [params] = useSearchParams();
@@ -24,7 +25,7 @@ export default function SearchPage() {
           {results.users.map((u) => (
             <Link key={u.id} to={`/profile/${u.id}`} className="row" style={{ padding: '10px 16px', color: 'var(--text)', borderBottom: '1px solid var(--divider)' }}>
               <Avatar user={u} size={44} online={u.isOnline} />
-              <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+              <div style={{ fontWeight: 600 }}>{u.fullName}{u.verified && <Verified size={14} />}</div>
             </Link>
           ))}
         </div>
@@ -36,7 +37,7 @@ export default function SearchPage() {
           {results.communities.map((c) => (
             <Link key={c.id} to={`/community/${c.id}`} className="row" style={{ padding: '10px 16px', color: 'var(--text)', borderBottom: '1px solid var(--divider)' }}>
               <Avatar user={{ avatar: c.avatar, fullName: c.name }} size={44} isCommunity />
-              <div style={{ fontWeight: 600 }}>{c.name}</div>
+              <div style={{ fontWeight: 600 }}>{c.name}{c.verified && <Verified size={14} />}</div>
             </Link>
           ))}
         </div>

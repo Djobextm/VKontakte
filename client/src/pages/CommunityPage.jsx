@@ -5,6 +5,7 @@ import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
+import Verified from '../components/Verified';
 
 const typeLabel = { group: 'Группа', page: 'Публичная страница', event: 'Событие' };
 
@@ -175,7 +176,7 @@ export default function CommunityPage() {
                 <div className="row" key={m.id} style={{ alignItems: 'flex-start', marginBottom: 10 }}>
                   <Avatar user={m.author} size={32} />
                   <div>
-                    <Link to={`/profile/${m.author.id}`} style={{ fontWeight: 600, color: 'var(--text)' }}>{m.author.fullName}</Link>
+                    <Link to={`/profile/${m.author.id}`} style={{ fontWeight: 600, color: 'var(--text)' }}>{m.author.fullName}{m.author.verified && <Verified size={14} />}</Link>
                     <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
                     <span className="muted" style={{ fontSize: 12 }}>{timeAgo(m.createdAt)}</span>
                   </div>
@@ -253,7 +254,7 @@ export default function CommunityPage() {
             <div className="member-row" key={m.id}>
               <Link to={`/profile/${m.id}`}><Avatar user={m} size={44} online={m.isOnline} /></Link>
               <div style={{ flex: 1 }}>
-                <Link to={`/profile/${m.id}`} style={{ color: 'var(--text)', fontWeight: 600 }}>{m.fullName}</Link>
+                <Link to={`/profile/${m.id}`} style={{ color: 'var(--text)', fontWeight: 600 }}>{m.fullName}{m.verified && <Verified size={14} />}</Link>
                 <div className="muted" style={{ fontSize: 12.5 }}>
                   {m.role === 'admin' ? 'администратор' : m.role === 'moderator' ? 'модератор' : 'участник'}
                   {m.eventStatus === 'going' ? ' · ✅ пойдёт' : m.eventStatus === 'not_going' ? ' · ❌ не пойдёт' : ''}

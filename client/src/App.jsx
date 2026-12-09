@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { api, getToken, setToken } from './api';
 import { connectSocket, disconnectSocket } from './socket';
 
@@ -25,6 +25,8 @@ import Notes from './pages/Notes';
 import Gifts from './pages/Gifts';
 import Docs from './pages/Docs';
 import Games from './pages/Games';
+import VKID from './pages/VKID';
+import Admin from './pages/Admin';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -35,6 +37,8 @@ export default function App() {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isVkId = location.pathname.startsWith('/vkid');
 
   useEffect(() => {
     document.documentElement.dataset.theme = localStorage.getItem('svyaz_theme') || 'light';
@@ -91,8 +95,14 @@ export default function App() {
 
   return (
     <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
-      {me && <Header />}
-      {me && (
+      {me && isVkId && (
+        <Routes>
+          <Route path="/vkid" element={<VKID />} />
+          <Route path="*" element={<Navigate to="/vkid" replace />} />
+        </Routes>
+      )}
+      {me && !isVkId && <Header />}
+      {me && !isVkId && (
         <div className="layout">
           <Sidenav />
           <Routes>
@@ -118,6 +128,8 @@ export default function App() {
             <Route path="/gifts" element={guarded(<Gifts />)} />
             <Route path="/docs" element={guarded(<Docs />)} />
             <Route path="/games" element={guarded(<Games />)} />
+            <Route path="/vkid" element={<Navigate to="/vkid" replace />} />
+            <Route path="/admin" element={me.isAdmin ? <Admin /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

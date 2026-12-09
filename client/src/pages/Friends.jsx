@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api';
 import Avatar from '../components/Avatar';
+import Verified from '../components/Verified';
 
 export default function Friends() {
   const { tab = 'all' } = useParams();
@@ -37,7 +38,7 @@ export default function Friends() {
       <Link to={`/profile/${u.id}`} style={{ display: 'flex', gap: 10, alignItems: 'center', color: 'var(--text)', flex: 1 }}>
         <Avatar user={u} size={48} online={u.isOnline} />
         <div>
-          <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+          <div style={{ fontWeight: 600 }}>{u.fullName}{u.verified && <Verified size={14} />}</div>
           <div className="muted" style={{ fontSize: 13 }}>{u.isOnline ? 'онлайн' : ''}{u.city ? ` · ${u.city}` : ''}</div>
         </div>
       </Link>

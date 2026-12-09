@@ -4,6 +4,7 @@ import { api, formatTime, timeAgo } from '../api';
 import { connectSocket, getSocket } from '../socket';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
+import Verified from '../components/Verified';
 
 const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
 const EMOJIS = ['😀', '😂', '😍', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '🔥', '🎉', '❤️', '💔', '😊', '😴', '🤗', '🤝', '✌️', '💪', '🎁', '☕', '🚀', '⭐', '🐱', '🐶', '🍕', '⚽', '❄️', '☀️', '🌙', '💯'];
@@ -269,7 +270,7 @@ export default function Messages() {
                     <div>
                       <div className="msg__bubble">
                         {conv.type === 'group' && m.authorId !== me.id && (
-                          <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>{m.author?.fullName}</div>
+                          <div style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>{m.author?.fullName}{m.author?.verified && <Verified size={12} />}</div>
                         )}
                         {m.replyTo && (
                           <div className="msg__reply">

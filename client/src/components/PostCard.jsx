@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, timeAgo } from '../api';
 import Avatar from './Avatar';
+import Verified from './Verified';
 import { useApp } from '../App';
 
 function PostAttachments({ attachments }) {
@@ -82,7 +83,7 @@ function Comments({ post }) {
         <div className="row" key={c.id} style={{ alignItems: 'flex-start', marginBottom: 8 }}>
           <Avatar user={c.author} size={32} />
           <div style={{ flex: 1 }}>
-            <Link to={`/profile/${c.author.id}`} style={{ fontWeight: 600, color: 'var(--text)' }}>{c.author.fullName}</Link>
+            <Link to={`/profile/${c.author.id}`} style={{ fontWeight: 600, color: 'var(--text)' }}>{c.author.fullName}{c.author.verified && <Verified size={14} />}</Link>
             {c.replyToAuthor && (
               <div className="muted" style={{ fontSize: 12 }}>
                 ↪ в ответ <Link to={`/profile/${c.replyToAuthor.id}`}>{c.replyToAuthor.fullName}</Link>
@@ -167,9 +168,9 @@ export default function PostCard({ post, onChanged }) {
         <Avatar user={post.author} size={40} isCommunity={post.author?.isCommunity} />
         <div>
           {post.author?.isCommunity ? (
-            <Link to={`/community/${post.author.id}`}>{post.author.fullName}</Link>
+            <Link to={`/community/${post.author.id}`}>{post.author.fullName}{post.author.verified && <Verified size={16} />}</Link>
           ) : (
-            <Link to={`/profile/${post.author?.id}`}>{post.author?.fullName}</Link>
+            <Link to={`/profile/${post.author?.id}`}>{post.author?.fullName}{post.author?.verified && <Verified size={16} />}</Link>
           )}
           {post.owner && post.owner.id !== post.author?.id && (
             <div className="muted" style={{ fontSize: 12.5 }}>
@@ -214,7 +215,7 @@ function RepostBanner({ source }) {
     <div className="repost-banner">
       <div className="row" style={{ marginBottom: 6 }}>
         <Avatar user={source.author} size={28} isCommunity={source.author?.isCommunity} />
-        <span style={{ fontWeight: 600, fontSize: 13 }}>{source.author?.fullName || 'Запись'}</span>
+        <span style={{ fontWeight: 600, fontSize: 13 }}>{source.author?.fullName || 'Запись'}{source.author?.verified && <Verified size={14} />}</span>
         <span className="muted" style={{ fontSize: 12 }}>{timeAgo(source.createdAt)}</span>
       </div>
       {source.text && <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5 }}>{source.text}</div>}

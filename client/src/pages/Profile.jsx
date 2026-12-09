@@ -5,6 +5,7 @@ import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
+import Verified from '../components/Verified';
 
 const calcAge = (b) => {
   const m = String(b || '').match(/(\d{2})\.(\d{2})\.(\d{4})/);
@@ -101,7 +102,7 @@ export default function Profile() {
         <div className="profile-cover__info">
           <Avatar user={user} size={112} online={user.isOnline} />
           <div style={{ flex: 1, paddingBottom: 8 }}>
-            <div className="profile-name">{user.fullName}</div>
+            <div className="profile-name">{user.fullName}{user.verified && <Verified size={20} />}</div>
             {user.status && <div className="muted">{user.status}</div>}
             <div className="muted" style={{ fontSize: 13 }}>
               {user.isOnline ? 'онлайн' : user.lastSeen ? `был(а) ${timeAgo(user.lastSeen)} назад` : ''}
