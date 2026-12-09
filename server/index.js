@@ -1298,6 +1298,80 @@ const MUSIC_CATALOG = [
   { key: 'cat-16', title: 'Aerosol of my Love', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Aerosol%20of%20my%20Love.mp3' },
 ];
 
+// ---------- LRCLIB: реальные тексты песен с таймингами ----------
+const LRCLIB_UA = { 'User-Agent': 'SVYAZ Messenger (https://github.com/Djobextm/VKontakte)' };
+
+async function lrclibFetch(artist, track) {
+  const enc = encodeURIComponent;
+  try {
+    let r = await fetch(`https://lrclib.net/api/get?artist_name=${enc(artist)}&track_name=${enc(track)}`, { headers: LRCLIB_UA });
+    if (r.status === 404) {
+      const s = await fetch(`https://lrclib.net/api/search?track_name=${enc(track)}&artist_name=${enc(artist)}`, { headers: LRCLIB_UA });
+      if (!s.ok) return null;
+      const arr = await s.json();
+      if (!Array.isArray(arr) || !arr.length) return null;
+      return arr.find((x) => x.syncedLyrics) || null;
+    }
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseLrc(lrc) {
+  const out = [];
+  for (const raw of (lrc || '').split('\n')) {
+    const m = raw.match(/^\s*\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+    if (!m) continue;
+    const time = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+    const text = m[3].trim();
+    if (!text) continue;
+    out.push({ time, text });
+  }
+  return out.sort((a, b) => a.time - b.time);
+}
+
+function lrcToLyricLines(lrcLines) {
+  return lrcLines.map((l, i) => {
+    const next = lrcLines[i + 1] ? lrcLines[i + 1].time : l.time + 8;
+    const words = l.text.split(/\s+/).filter(Boolean);
+    const per = words.length ? (next - l.time) / words.length : 1;
+    return {
+      time: Math.round(l.time * 100) / 100,
+      words: words.map((w, j) => ({ t: Math.round((l.time + j * per) * 100) / 100, w })),
+    };
+  });
+}
+
+app.get('/api/audios/lyrics', authRequired, async (req, res) => {
+  const title = (req.query.title || '').trim();
+  const artist = (req.query.artist || '').trim();
+  const url = (req.query.url || '').trim();
+  if (!title) return res.status(400).json({ error: 'Не указан трек' });
+  const key = `${artist}|${title}`.toLowerCase();
+  const db = get();
+  db.lyricsCache = db.lyricsCache || [];
+  const hit = db.lyricsCache.find((c) => c.key === key);
+  if (hit) return res.json({ source: hit.source, lyrics: hit.lyrics });
+
+  let result = { source: 'none', lyrics: null };
+  const rec = await lrclibFetch(artist || title, title);
+  if (rec && rec.syncedLyrics) {
+    const lines = parseLrc(rec.syncedLyrics);
+    if (lines.length) result = { source: 'lrclib', lyrics: lrcToLyricLines(lines) };
+  }
+  if (result.source === 'none' && url) {
+    const cat = MUSIC_CATALOG.find((c) => c.url === url);
+    if (cat && cat.lyrics) result = { source: 'catalog', lyrics: cat.lyrics };
+  }
+  if (result.lyrics) {
+    db.lyricsCache.push({ key, source: result.source, lyrics: result.lyrics });
+    save();
+  }
+  res.json(result);
+});
+
 app.get('/api/audios/catalog', authOptional, (req, res) => {
   const db = get();
   const mineIds = req.user ? db.audios.filter((a) => a.addedBy === req.user.id).map((a) => a.url) : [];

@@ -23,7 +23,7 @@ export default function PlayerBar() {
     if (!track.dbId || likeBusy) return;
     setLikeBusy(true);
     try {
-      const r = await api(`/api/audios/${track.dbId}/like`, { method: 'POST' });
+      const r = await api(`/audios/${track.dbId}/like`, { method: 'POST' });
       setLiked(r.liked);
     } catch (e) {}
     setLikeBusy(false);
@@ -37,7 +37,7 @@ export default function PlayerBar() {
             <b>Текст песни</b>
             <button className="playerbar-lyrics__close" onClick={() => setShowLyrics(false)}>×</button>
           </div>
-          <LyricsPanel lyrics={track.lyrics} currentTime={currentTime} />
+          <LyricsPanel track={track} currentTime={currentTime} />
         </div>
       )}
       <div className="playerbar">
@@ -62,15 +62,13 @@ export default function PlayerBar() {
               <IconHeart liked={liked} size={16} />
             </button>
           )}
-          {track.lyrics && (
-            <button
-              className={'playerbar__lyrics-btn' + (showLyrics ? ' active' : '')}
-              onClick={() => setShowLyrics((v) => !v)}
-              title="Текст песни"
-            >
-              <IconLyrics size={16} />
-            </button>
-          )}
+          <button
+            className={'playerbar__lyrics-btn' + (showLyrics ? ' active' : '')}
+            onClick={() => setShowLyrics((v) => !v)}
+            title="Текст песни"
+          >
+            <IconLyrics size={16} />
+          </button>
           <div className="playerbar__vol-wrap" title={`Громкость: ${Math.round(volume * 100)}%`}>
             <span className="playerbar__vol-icon"><IconVolume size={15} /></span>
             <input

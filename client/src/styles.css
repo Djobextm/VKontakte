@@ -1116,3 +1116,53 @@ button:hover > .icon-heart, .track-act:hover > .icon-heart { transform: scale(1.
   60% { transform: scale(1.16); }
   100% { transform: scale(1.08); }
 }
+
+/* ---------- v5e: текст песни как в VK ---------- */
+.playerbar-lyrics { width: 340px; max-height: min(64vh, 520px); }
+.lyrics { padding: 20px 18px 30px; }
+.lyrics__line {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.55;
+  margin: 12px 0;
+  opacity: 0.5;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.2, 1, 0.4, 1), filter 0.4s ease;
+  transform-origin: left center;
+  will-change: transform, opacity;
+}
+.lyrics__line--next { opacity: 0.45; }
+.lyrics__line--done { opacity: 0.3; }
+.lyrics__line--active {
+  opacity: 1;
+  transform: scale(1.045);
+}
+.lyrics__line--far { opacity: 0.25; filter: blur(1.1px); }
+.lyx-word {
+  display: inline-block;
+  margin-right: 0.34em;
+  transition: color 0.28s ease, transform 0.28s cubic-bezier(0.2, 1, 0.4, 1), opacity 0.28s ease;
+  will-change: transform, color;
+}
+.lyrics__line--active .lyx-word { opacity: 0.55; }
+.lyrics__line--active .lyx-word--passed { opacity: 1; }
+.lyx-word--active {
+  opacity: 1 !important;
+  color: var(--accent);
+  transform: scale(1.1);
+  animation: word-pop 0.32s cubic-bezier(0.18, 1.3, 0.4, 1);
+}
+.lyrics__skeleton {
+  height: 18px;
+  border-radius: 9px;
+  margin: 14px 0;
+  background: var(--bg2);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.lyrics__skeleton:nth-child(2n) { animation-delay: 0.2s; }
+.lyrics__skeleton:nth-child(3n) { animation-delay: 0.4s; }
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.dark .playerbar-lyrics { background: #232324; }

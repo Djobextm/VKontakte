@@ -68,7 +68,7 @@ export default function Music() {
   const load = async () => {
     setLoading(true);
     try {
-      const [a, c] = await Promise.all([api('/api/audios'), api('/api/audios/catalog')]);
+      const [a, c] = await Promise.all([api('/audios'), api('/audios/catalog')]);
       setAudios(a);
       setCatalog(c);
     } catch (e) {}
@@ -83,14 +83,14 @@ export default function Music() {
 
   const like = async (id) => {
     try {
-      await api(`/api/audios/${id}/like`, { method: 'POST' });
+      await api(`/audios/${id}/like`, { method: 'POST' });
       load();
     } catch (e) {}
   };
 
   const addToMine = async (t) => {
     try {
-      await api('/api/audios/add', {
+      await api('/audios/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, genre: t.genre }),
@@ -101,7 +101,7 @@ export default function Music() {
 
   const remove = async (id) => {
     try {
-      await api(`/api/audios/${id}`, { method: 'DELETE' });
+      await api(`/audios/${id}`, { method: 'DELETE' });
       load();
     } catch (e) {}
   };
@@ -114,7 +114,7 @@ export default function Music() {
     fd.append('audio', file);
     fd.append('title', file.name.replace(/\.[^.]+$/, ''));
     try {
-      await api('/api/audios', { method: 'POST', body: fd });
+      await api('/audios', { method: 'POST', body: fd });
       if (fileRef.current) fileRef.current.value = '';
       load();
     } catch (err) {}
