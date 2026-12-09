@@ -1178,3 +1178,84 @@ button:hover > .icon-heart, .track-act:hover > .icon-heart { transform: scale(1.
   opacity: 0.5;
   margin-left: 4px;
 }
+
+// ---------- Анимированные иконки v2 ----------
+@keyframes ai-bob {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-2.5px); }
+}
+@keyframes ai-ring {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(13deg); }
+  45% { transform: rotate(-11deg); }
+  70% { transform: rotate(6deg); }
+}
+@keyframes ai-fly {
+  0% { transform: translate(0, 0); }
+  55% { transform: translate(2.5px, -2px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes ai-wiggle {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-11deg); }
+  65% { transform: rotate(9deg); }
+}
+@keyframes ai-spin {
+  to { transform: rotate(90deg); }
+}
+@keyframes ai-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+button:hover > .ai,
+a:hover > .ai,
+.sidenav__item:hover > .ai,
+.vkid-menu__item:hover > .ai {
+  animation: ai-bob 0.5s ease;
+}
+button:hover > .ai-ring,
+a:hover > .ai-ring {
+  animation: ai-ring 0.65s ease;
+}
+button:hover > .ai-fly {
+  animation: ai-fly 0.45s ease;
+}
+button:hover > .ai-wiggle,
+a:hover > .ai-wiggle {
+  animation: ai-wiggle 0.55s ease;
+}
+button:hover > .ai-spin {
+  animation: ai-spin 0.7s ease;
+}
+button:hover > .ai-pulse {
+  animation: ai-pulse 0.6s ease;
+}
+.sidenav__item > .ai {
+  flex-shrink: 0;
+}
+
+// ---------- Иконки админки и VK ID ----------
+.admin-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-stat__icon {
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+}
+.vkid-session__icon {
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vkid-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4bb34b;
+  display: inline-block;
+  flex-shrink: 0;
+}

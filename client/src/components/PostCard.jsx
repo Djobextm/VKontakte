@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, timeAgo } from '../api';
 import Avatar from './Avatar';
-import { IconHeart, IconComment } from './icons';
+import { IconHeart, IconComment, IconPin, IconTrash, IconFlag, IconEye, IconPoll, IconReply } from './icons';
 import Verified from './Verified';
 import { useApp } from '../App';
 
@@ -36,7 +36,7 @@ function Poll({ post }) {
 
   return (
     <div className="poll">
-      <div className="poll__question">📊 {poll.question}</div>
+      <div className="poll__question"><IconPoll size={15} /> {poll.question}</div>
       {poll.options.map((o, i) => {
         const pct = total ? Math.round((o.votes.length / total) * 100) : 0;
         return (
@@ -189,13 +189,13 @@ export default function PostCard({ post, onChanged }) {
               ↪ у {post.owner.isCommunity ? <Link to={`/community/${post.owner.id}`}>{post.owner.fullName}</Link> : <Link to={`/profile/${post.owner.id}`}>{post.owner.fullName}</Link>}
             </div>
           )}
-          {pinned && <div className="pin-badge">📌 Закреплённая запись</div>}
+          {pinned && <div className="pin-badge"><IconPin size={13} /> Закреплённая запись</div>}
         </div>
         <span className="post__time">{timeAgo(post.createdAt)}</span>
         {canManage && (
           <>
-            <button className="post__action" onClick={togglePin} title={pinned ? 'Открепить' : 'Закрепить'}>📌</button>
-            <button className="post__action" onClick={remove} title="Удалить">🗑</button>
+            <button className="post__action" onClick={togglePin} title={pinned ? 'Открепить' : 'Закрепить'}><IconPin size={15} /></button>
+            <button className="post__action" onClick={remove} title="Удалить"><IconTrash size={15} /></button>
           </>
         )}
       </div>
@@ -211,13 +211,13 @@ export default function PostCard({ post, onChanged }) {
           <IconComment /> {post.comments}
         </button>
         <button className="post__action" onClick={repost}>
-          ↪ {post.reposts}
+          <IconReply size={13} /> {post.reposts}
         </button>
         {!canManage && post.author?.id !== me.id && (
-          <button className="post__action" onClick={reportPost} title="Пожаловаться">⚑</button>
+          <button className="post__action" onClick={reportPost} title="Пожаловаться"><IconFlag size={15} /></button>
         )}
         <span className="spacer" />
-        <span className="muted" style={{ fontSize: 12.5, padding: '6px 8px' }}>👁 {views}</span>
+        <span className="muted" style={{ fontSize: 12.5, padding: '6px 8px', display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconEye size={13} /> {views}</span>
       </div>
       {showComments && <Comments post={post} />}
     </article>

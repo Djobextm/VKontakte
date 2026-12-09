@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../App';
 import Avatar from './Avatar';
+import { IconBell, IconMail } from './icons';
 
 export default function Header() {
   const { me, logout, unreadMessages, unreadNotifications } = useApp();
@@ -39,11 +40,11 @@ export default function Header() {
       </form>
       <div className="header__right">
         <button className="header__iconbtn" title="Уведомления" onClick={() => navigate('/notifications')}>
-          🔔
+          <IconBell size={20} />
           {unreadNotifications > 0 && <span className="header__badge">{unreadNotifications}</span>}
         </button>
         <button className="header__iconbtn" title="Сообщения" onClick={() => navigate('/im')}>
-          ✉️
+          <IconMail size={20} />
           {unreadMessages > 0 && <span className="header__badge">{unreadMessages}</span>}
         </button>
         <div style={{ position: 'relative' }} ref={menuRef}>

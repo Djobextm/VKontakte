@@ -6,6 +6,7 @@ import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
 import StoriesRow from '../components/StoriesRow';
 import Avatar from '../components/Avatar';
+import { IconCake } from '../components/icons';
 
 export default function Feed() {
   const { me } = useApp();
@@ -43,7 +44,7 @@ export default function Feed() {
       <aside className="content__aside">
         {birthdays.length > 0 && (
           <div className="card">
-            <div className="card__header">🎂 Дни рождения</div>
+            <div className="card__header" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconCake size={16} /> Дни рождения</div>
             <div className="card__body">
               {birthdays.map((b) => (
                 <div className="birthday-row" key={b.id}>

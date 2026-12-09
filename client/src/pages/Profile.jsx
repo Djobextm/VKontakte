@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
 import Verified from '../components/Verified';
+import { IconGift, IconFlag } from '../components/icons';
 import { DeletedProfilePage, BlockedProfilePage } from '../components/AccountGate';
 
 const calcAge = (b) => {
@@ -127,7 +128,7 @@ export default function Profile() {
           <div style={{ paddingBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {action}
             {!isMe && <button className="btn btn--secondary" onClick={writeMessage}>Написать</button>}
-            {!isMe && <button className="btn btn--secondary" onClick={() => setGiftModal(true)}>🎁 Подарок</button>}
+            {!isMe && <button className="btn btn--secondary" onClick={() => setGiftModal(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconGift size={15} /> Подарок</button>}
             {!isMe && !user.iFollow && <button className="btn btn--secondary" onClick={follow}>Подписаться</button>}
             {!isMe && user.iFollow && <button className="btn btn--secondary" onClick={unfollow}>Отписаться</button>}
             {!isMe && (user.blockedByMe ? (
@@ -135,7 +136,7 @@ export default function Profile() {
             ) : (
               <button className="btn btn--secondary" onClick={blockUser}>Заблокировать</button>
             ))}
-            {!isMe && <button className="btn btn--secondary" onClick={reportUser}>⚑ Пожаловаться</button>}
+            {!isMe && <button className="btn btn--secondary" onClick={reportUser} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconFlag size={14} /> Пожаловаться</button>}
           </div>
         </div>
       </div>

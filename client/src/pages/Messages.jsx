@@ -5,7 +5,7 @@ import { connectSocket, getSocket } from '../socket';
 import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Verified from '../components/Verified';
-import { IconLock } from '../components/icons';
+import { IconLock, IconPin, IconBell, IconBellOff, IconHeart, IconReply, IconForward, IconEdit, IconTrash, IconSmile, IconAttach, IconMic, IconSend, IconDoc } from '../components/icons';
 import { getConvKey, encryptText, decryptText, hasKeys } from '../crypto';
 
 const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
@@ -303,7 +303,7 @@ export default function Messages() {
               <Avatar user={{ avatar: c.avatar, fullName: c.title }} size={48} isCommunity={c.type === 'group'} />
               <div className="dialog__info">
                 <div className="dialog__name">
-                  <span>{c.pinned ? '📌 ' : ''}{c.muted ? '🔇 ' : ''}{c.title}</span>
+                  <span>{c.pinned && <IconPin size={12} />}{c.muted && <IconBellOff size={12} />}{c.title}</span>
                   {c.lastMessage && <time>{timeAgo(c.lastMessage.createdAt)}</time>}
                 </div>
                 <div className="dialog__preview">
@@ -338,10 +338,10 @@ export default function Messages() {
                 </div>
                 <span className="spacer" />
                 <button className="post__action" onClick={() => toggleSetting('pinned')} title="Закрепить диалог">
-                  {conv.pinned ? '📌' : '📍'}
+                  <IconPin size={15} />
                 </button>
                 <button className="post__action" onClick={() => toggleSetting('muted')} title="Без звука">
-                  {conv.muted ? '🔔' : '🔕'}
+                  {conv.muted ? <IconBellOff size={15} /> : <IconBell size={15} />}
                 </button>
               </div>
               <div className="chat__messages">
@@ -369,11 +369,11 @@ export default function Messages() {
                           <div className="msg__attachments">
                             {m.attachments.map((a, i) =>
                               a.type === 'voice' ? (
-                                <div key={i} className="msg__voice">🎤 <audio src={a.url} controls /></div>
+                                <div key={i} className="msg__voice" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconMic size={14} /> <audio src={a.url} controls /></div>
                               ) : a.type === 'video' ? (
                                 <video key={i} src={a.url} controls />
                               ) : a.type === 'doc' ? (
-                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="doc-link">📄 {a.title || 'Документ'}</a>
+                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="doc-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconDoc size={14} /> {a.title || 'Документ'}</a>
                               ) : (
                                 <img key={i} src={a.url} alt="" />
                               )
@@ -391,13 +391,13 @@ export default function Messages() {
                       <div className="msg__meta">
                         <span>{formatTime(m.createdAt)}{m.edited ? ' · изменено' : ''}</span>
                         {m.encrypted && <IconLock size={11} className="msg__lock" />}
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => react(m.id, '❤️')} title="Реакция">❤️</button>
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setReplyTo(m)} title="Ответить">↪</button>
-                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setForwarding(m)} title="Переслать">➦</button>
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => react(m.id, '❤️')} title="Реакция"><IconHeart size={13} /></button>
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setReplyTo(m)} title="Ответить"><IconReply size={13} /></button>
+                        <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => setForwarding(m)} title="Переслать"><IconForward size={13} /></button>
                         {m.authorId === me.id && (
                           <>
-                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => { setEditing(m.id); setText(m._plain ?? ''); }}>✏️</button>
-                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => deleteMsg(m.id)}>🗑</button>
+                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => { setEditing(m.id); setText(m._plain ?? ''); }} title="Изменить"><IconEdit size={13} /></button>
+                            <button className="post__action" style={{ padding: '0 4px', fontSize: 11 }} onClick={() => deleteMsg(m.id)} title="Удалить"><IconTrash size={13} /></button>
                           </>
                         )}
                       </div>
@@ -420,7 +420,7 @@ export default function Messages() {
                 </div>
               )}
               <form className="chat__input" onSubmit={send} style={{ position: 'relative' }}>
-                <button type="button" className="header__iconbtn" onClick={() => setEmojiOpen((v) => !v)} title="Эмодзи">😀</button>
+                <button type="button" className="header__iconbtn" onClick={() => setEmojiOpen((v) => !v)} title="Эмодзи"><IconSmile size={20} /></button>
                 {emojiOpen && (
                   <div className="emoji-picker">
                     {EMOJIS.map((em) => (
@@ -429,7 +429,7 @@ export default function Messages() {
                   </div>
                 )}
                 <label className="header__iconbtn" style={{ cursor: 'pointer' }} title="Прикрепить файл или фото">
-                  📎
+                  <IconAttach size={20} />
                   <input ref={fileInputRef} type="file" multiple hidden accept="image/*,video/*,.pdf,.doc,.docx,.zip,.txt" onChange={(e) => setFiles([...e.target.files])} />
                 </label>
                 {recording ? (
@@ -437,7 +437,7 @@ export default function Messages() {
                     <span className="rec-dot">●</span> Отправить голосовое
                   </button>
                 ) : (
-                  <button type="button" className="header__iconbtn" onClick={startRecording} title="Голосовое сообщение">🎤</button>
+                  <button type="button" className="header__iconbtn" onClick={startRecording} title="Голосовое сообщение"><IconMic size={20} /></button>
                 )}
                 <textarea
                   placeholder="Написать сообщение…"
@@ -450,7 +450,7 @@ export default function Messages() {
                   }}
                   onKeyDown={onType}
                 />
-                <button className="btn" disabled={!text.trim() && files.length === 0 && !forwarding}>➤</button>
+                <button className="btn" disabled={!text.trim() && files.length === 0 && !forwarding}><IconSend size={16} /></button>
               </form>
               {files.length > 0 && (
                 <div className="chat__notice">
