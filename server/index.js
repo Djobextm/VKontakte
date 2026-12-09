@@ -1194,6 +1194,66 @@ app.delete('/api/audios/:id', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- MUSIC CATALOG ----------
+const MUSIC_CATALOG = [
+  { key: 'cat-1', title: 'SoundHelix Song 1', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
+  { key: 'cat-2', title: 'SoundHelix Song 2', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
+  { key: 'cat-3', title: 'SoundHelix Song 3', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
+  { key: 'cat-4', title: 'SoundHelix Song 4', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
+  { key: 'cat-5', title: 'SoundHelix Song 5', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' },
+  { key: 'cat-6', title: 'SoundHelix Song 6', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3' },
+  { key: 'cat-7', title: 'SoundHelix Song 7', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3' },
+  { key: 'cat-8', title: 'SoundHelix Song 8', artist: 'Thomas Schürger', genre: 'Электронная', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3' },
+  { key: 'cat-9', title: 'Carefree', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3' },
+  { key: 'cat-10', title: 'Wallpaper', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3' },
+  { key: 'cat-11', title: 'Fretless', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Fretless.mp3' },
+  { key: 'cat-12', title: 'George Street Shuffle', artist: 'Kevin MacLeod', genre: 'Джаз', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/George%20Street%20Shuffle.mp3' },
+  { key: 'cat-13', title: 'Beauty Flow', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Beauty%20Flow.mp3' },
+  { key: 'cat-14', title: 'Pamgaea', artist: 'Kevin MacLeod', genre: 'Электронная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pamgaea.mp3' },
+  { key: 'cat-15', title: 'Sardana', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sardana.mp3' },
+  { key: 'cat-16', title: 'Aerosol of my Love', artist: 'Kevin MacLeod', genre: 'Инструментальная', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Aerosol%20of%20my%20Love.mp3' },
+];
+
+app.get('/api/audios/catalog', authOptional, (req, res) => {
+  const db = get();
+  const mineIds = req.user ? db.audios.filter((a) => a.addedBy === req.user.id).map((a) => a.url) : [];
+  res.json(
+    MUSIC_CATALOG.map((c, i) => ({
+      id: c.key,
+      catalog: true,
+      title: c.title,
+      artist: c.artist,
+      genre: c.genre,
+      url: c.url,
+      addedInMine: mineIds.includes(c.url),
+      order: i,
+    }))
+  );
+});
+
+app.post('/api/audios/add', authRequired, (req, res) => {
+  const { title, artist, url, genre } = req.body || {};
+  if (!url) return res.status(400).json({ error: 'Не указан трек' });
+  const db = get();
+  if (db.audios.some((a) => a.url === url && a.addedBy === req.user.id)) {
+    return res.json({ ok: true, added: true });
+  }
+  const a = {
+    id: nextId(),
+    title: title || 'Без названия',
+    artist: artist || 'Неизвестный исполнитель',
+    genre: genre || '',
+    url,
+    authorId: req.user.id,
+    addedBy: req.user.id,
+    likes: [],
+    createdAt: Date.now(),
+  };
+  db.audios.push(a);
+  save();
+  res.json({ ok: true, added: true, id: a.id });
+});
+
 // ---------- VIDEO ----------
 app.get('/api/videos', authOptional, (req, res) => {
   const db = get();

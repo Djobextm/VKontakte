@@ -28,6 +28,7 @@ import Games from './pages/Games';
 import VKID from './pages/VKID';
 import Admin from './pages/Admin';
 import { BannedScreen, DeletedScreen } from './components/AccountGate';
+import PlayerBar from './components/PlayerBar';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -145,6 +146,7 @@ export default function App() {
           </Routes>
         </div>
       )}
+      {me && !isVkId && <PlayerBar />}
     </AppContext.Provider>
   );
 }
