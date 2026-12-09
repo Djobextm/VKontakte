@@ -20,6 +20,15 @@ const empty = () => ({
   videos: [],
   stories: [],
   notifications: [],
+  follows: [],
+  bookmarks: [],
+  topics: [],
+  topicMessages: [],
+  products: [],
+  photoComments: [],
+  notes: [],
+  gifts: [],
+  docs: [],
   counters: { id: 1 },
 });
 

@@ -211,3 +211,96 @@ input, textarea { font-family: inherit; }
   .messages-layout.open-chat .dialog-list { display: none; }
   .content { padding: 8px; }
 }
+
+/* ---------- Tabs / pages v2 ---------- */
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab { border: none; background: var(--card); border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 500; color: var(--text-secondary); }
+.tab.active { background: var(--accent-soft); color: var(--accent); }
+.tab:hover { background: var(--accent-soft); }
+
+.poll { margin: 0 16px 10px; border: 1px solid var(--divider); border-radius: 10px; padding: 12px; }
+.poll__question { font-weight: 600; margin-bottom: 8px; }
+.poll__option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; position: relative; overflow: hidden; }
+.poll__option:hover { background: var(--accent-soft); }
+.poll__option .poll__bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); z-index: 0; }
+.poll__option span { position: relative; z-index: 1; }
+.poll__votes { color: var(--text-secondary); font-size: 12.5px; margin-left: auto; }
+.pin-badge { font-size: 12px; color: var(--accent); }
+
+.gifts-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 16px 14px; }
+.gift-card { width: 92px; text-align: center; border: 1px solid var(--divider); border-radius: 10px; padding: 10px 4px; cursor: pointer; background: var(--card); }
+.gift-card:hover { border-color: var(--accent); }
+.gift-card .gift-emoji { font-size: 34px; }
+.gift-card .gift-name { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+.emoji-picker { position: absolute; bottom: 56px; left: 46px; background: var(--card); border: 1px solid var(--divider); border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.15); padding: 8px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; z-index: 50; }
+.emoji-picker button { border: none; background: transparent; font-size: 19px; border-radius: 6px; padding: 3px 4px; }
+.emoji-picker button:hover { background: var(--accent-soft); }
+
+.msg__forwarded { border-left: 3px solid var(--accent); padding-left: 8px; margin: 4px 0; font-size: 13px; color: var(--text-secondary); }
+.msg__reply { border-left: 3px solid var(--accent); padding: 2px 8px; margin-bottom: 4px; font-size: 12.5px; color: var(--text-secondary); background: rgba(39,135,245,.08); border-radius: 6px; }
+.chat__notice { background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; margin: 0 16px 8px; font-size: 12.5px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+.msg__voice audio { max-width: 220px; height: 34px; }
+.rec-dot { color: var(--danger); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+
+.birthday-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.birthday-row .bday-icon { font-size: 20px; }
+
+.doc-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--divider); }
+.doc-row:last-child { border-bottom: none; }
+.doc-row .doc-icon { font-size: 26px; }
+.doc-row .doc-size { color: var(--text-secondary); font-size: 12.5px; }
+
+.note-card { border: 1px solid var(--divider); border-radius: 10px; padding: 12px 14px; margin: 0 16px 10px; }
+.note-card h4 { margin-bottom: 4px; }
+
+.photo-viewer-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; background: rgba(0,0,0,.6); border-radius: 12px; padding: 8px 12px; z-index: 20; }
+.photo-viewer-bar button { border: none; background: transparent; color: #fff; font-size: 14px; padding: 4px 10px; border-radius: 8px; }
+.photo-viewer-bar button:hover { background: rgba(255,255,255,.15); }
+.photo-comments { position: absolute; right: 0; top: 0; bottom: 0; width: 320px; background: var(--card); z-index: 15; overflow-y: auto; padding: 12px; }
+.photo-viewer-wrap { position: relative; display: flex; justify-content: center; width: 100%; height: 100%; }
+
+.audio-row .audio-like { border: none; background: transparent; font-size: 15px; cursor: pointer; color: var(--text-secondary); }
+.audio-row .audio-like.liked { color: var(--danger); }
+
+.member-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--divider); }
+.member-row:last-child { border-bottom: none; }
+.badge-role { font-size: 11px; background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 1px 7px; font-weight: 600; }
+
+.event-status { display: flex; gap: 8px; margin-top: 8px; }
+.event-meta { margin-top: 4px; font-size: 13.5px; }
+
+.theme-toggle { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+.switch { position: relative; width: 40px; height: 22px; background: var(--divider); border-radius: 11px; cursor: pointer; border: none; transition: background .2s; }
+.switch.on { background: var(--accent); }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: left .2s; }
+.switch.on::after { left: 20px; }
+
+.game-board { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; margin: 12px auto; width: max-content; }
+.game-cell { width: 64px; height: 64px; font-size: 32px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card); }
+.game-cell:hover { background: var(--accent-soft); }
+
+/* ---------- Dark theme ---------- */
+[data-theme='dark'] {
+  --bg: #0f0f10;
+  --card: #1c1c1e;
+  --text: #e1e3e6;
+  --text-secondary: #8a8f98;
+  --divider: #2c2d2f;
+  --accent-soft: #26333f;
+}
+[data-theme='dark'] .header__search { background: #2a2a2c; color: var(--text); }
+[data-theme='dark'] .header__search:focus { background: #333335; }
+[data-theme='dark'] .header__iconbtn:hover,
+[data-theme='dark'] .header__me:hover,
+[data-theme='dark'] .sidenav__item:hover,
+[data-theme='dark'] .post__action:hover,
+[data-theme='dark'] .btn--secondary,
+[data-theme='dark'] .msg__bubble,
+[data-theme='dark'] .msg__reaction { background: #2a2a2c; }
+[data-theme='dark'] .btn--secondary { color: var(--text); }
+[data-theme='dark'] .btn--secondary:hover { background: #333335; }
+[data-theme='dark'] .online-dot::after { border-color: var(--card); }
+[data-theme='dark'] .story-viewer { background: rgba(0,0,0,.85); }
+[data-theme='dark'] .msg.mine .msg__bubble { background: #26333f; }

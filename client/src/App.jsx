@@ -20,6 +20,11 @@ import Clips from './pages/Clips';
 import Notifications from './pages/Notifications';
 import SearchPage from './pages/SearchPage';
 import Settings from './pages/Settings';
+import Bookmarks from './pages/Bookmarks';
+import Notes from './pages/Notes';
+import Gifts from './pages/Gifts';
+import Docs from './pages/Docs';
+import Games from './pages/Games';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -30,6 +35,10 @@ export default function App() {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = localStorage.getItem('svyaz_theme') || 'light';
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!getToken()) return;
@@ -104,6 +113,11 @@ export default function App() {
             <Route path="/notifications" element={guarded(<Notifications />)} />
             <Route path="/search" element={guarded(<SearchPage />)} />
             <Route path="/settings" element={guarded(<Settings />)} />
+            <Route path="/bookmarks" element={guarded(<Bookmarks />)} />
+            <Route path="/notes" element={guarded(<Notes />)} />
+            <Route path="/gifts" element={guarded(<Gifts />)} />
+            <Route path="/docs" element={guarded(<Docs />)} />
+            <Route path="/games" element={guarded(<Games />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

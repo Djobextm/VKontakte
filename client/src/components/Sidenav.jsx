@@ -13,6 +13,11 @@ export default function Sidenav() {
     { to: '/music', icon: '🎵', label: 'Музыка' },
     { to: '/video', icon: '🎬', label: 'Видео' },
     { to: '/clips', icon: '📱', label: 'Клипы' },
+    { to: '/bookmarks', icon: '🔖', label: 'Закладки' },
+    { to: '/notes', icon: '📝', label: 'Заметки' },
+    { to: '/docs', icon: '📄', label: 'Документы' },
+    { to: '/gifts', icon: '🎁', label: 'Подарки' },
+    { to: '/games', icon: '🎮', label: 'Игры' },
   ];
   return (
     <nav className="sidenav">

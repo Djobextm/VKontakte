@@ -8,7 +8,7 @@ export default function Communities() {
   const [all, setAll] = useState([]);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: '', type: 'group', description: '' });
+  const [form, setForm] = useState({ name: '', type: 'group', description: '', eventDate: '', eventPlace: '' });
   const navigate = useNavigate();
 
   const load = async () => {
@@ -43,6 +43,7 @@ export default function Communities() {
         <div>
           <div style={{ fontWeight: 600 }}>{c.name}</div>
           <div className="muted" style={{ fontSize: 13 }}>{typeLabel[c.type]} · {c.membersCount} участников</div>
+          {c.type === 'event' && c.eventDate && <div className="muted" style={{ fontSize: 12.5 }}>📅 {c.eventDate}{c.eventPlace ? ` · ${c.eventPlace}` : ''}</div>}
         </div>
       </Link>
       {c.isMember ? (
@@ -83,6 +84,12 @@ export default function Communities() {
               <option value="event">Событие</option>
             </select>
             <textarea placeholder="Описание" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            {form.type === 'event' && (
+              <>
+                <input placeholder="Дата события (напр. 01.01.2030)" value={form.eventDate} onChange={(e) => setForm({ ...form, eventDate: e.target.value })} />
+                <input placeholder="Место события" value={form.eventPlace} onChange={(e) => setForm({ ...form, eventPlace: e.target.value })} />
+              </>
+            )}
             <label className="upload-btn">
               Аватар: <input type="file" accept="image/*" onChange={(e) => setForm({ ...form, avatarFile: e.target.files[0] })} />
             </label>
