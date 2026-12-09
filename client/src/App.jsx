@@ -111,6 +111,18 @@ export default function App() {
 
   const guarded = (el) => (me ? el : <Navigate to="/login" replace />);
 
+  if (!me) {
+    return (
+      <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </AppContext.Provider>
+    );
+  }
+
   return (
     <AppContext.Provider value={{ me, setMe, login, logout, refresh, unreadMessages, unreadNotifications, refreshBadges }}>
       <SeasonEffects />
