@@ -160,6 +160,17 @@ export default function PostCard({ post, onChanged }) {
     onChanged?.();
   };
 
+  const reportPost = async () => {
+    const reason = window.prompt('Укажите причину жалобы на запись:', '');
+    if (reason === null) return;
+    try {
+      await api('/reports', { method: 'POST', body: { targetType: 'post', targetId: post.id, reason } });
+      window.alert('Жалоба отправлена администрации');
+    } catch (e) {
+      window.alert(e.message);
+    }
+  };
+
   const canManage = post.author?.id === me.id || post.owner?.id === me.id || (post.owner?.isCommunity && post.myRole === 'admin');
 
   return (
@@ -201,6 +212,9 @@ export default function PostCard({ post, onChanged }) {
         <button className="post__action" onClick={repost}>
           ↪ {post.reposts}
         </button>
+        {!canManage && post.author?.id !== me.id && (
+          <button className="post__action" onClick={reportPost} title="Пожаловаться">⚑</button>
+        )}
         <span className="spacer" />
         <span className="muted" style={{ fontSize: 12.5, padding: '6px 8px' }}>👁 {views}</span>
       </div>

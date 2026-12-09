@@ -43,6 +43,7 @@ const publicUser = (u) =>
     bio: u.bio,
     verified: !!u.verified,
     isAdmin: u.role === 'admin',
+    state: u.state || 'active',
   };
 
 const userById = (id) => get().users.find((u) => u.id === Number(id));
@@ -127,6 +128,9 @@ app.post('/api/auth/register', async (req, res) => {
     role: get().users.length === 0 ? 'admin' : 'user',
     verified: false,
     isBlocked: false,
+    state: 'active',
+    ban: null,
+    deletedAt: null,
     twoFA: false,
     reserveCodes: [],
     phone: '',
@@ -148,8 +152,16 @@ app.post('/api/auth/login', async (req, res) => {
   const user = get().users.find((u) => u.email === String(email).toLowerCase());
   if (!user || !(await bcrypt.compare(password || '', user.password)))
     return res.status(400).json({ error: 'Неверный email или пароль' });
+  if (user.ban && user.ban.until && user.ban.until < Date.now()) {
+    user.ban = null;
+    user.isBlocked = false;
+  }
+  if (user.state === 'deleted')
+    return res.status(403).json({ error: 'Аккаунт удалён. Вы можете восстановить его', code: 'deleted' });
+  if (user.ban)
+    return res.status(403).json({ error: 'Аккаунт заблокирован', code: 'banned', ban: user.ban });
   if (user.isBlocked)
-    return res.status(403).json({ error: 'Аккаунт заблокирован администратором' });
+    return res.status(403).json({ error: 'Аккаунт заблокирован администратором', code: 'banned', ban: { reason: 'Нарушение правил', until: null } });
   if (user.twoFA) {
     if (!code) {
       user.pendingCode = String(Math.floor(100000 + Math.random() * 900000));
@@ -181,6 +193,23 @@ app.post('/api/auth/2fa/prepare', async (req, res) => {
   res.json({ ok: true, demoCode: user.pendingCode });
 });
 
+app.post('/api/auth/restore', async (req, res) => {
+  const { email, password } = req.body;
+  const user = get().users.find((u) => u.email === String(email).toLowerCase());
+  if (!user || !(await bcrypt.compare(password || '', user.password)))
+    return res.status(400).json({ error: 'Неверный email или пароль' });
+  if (user.ban)
+    return res.status(403).json({ error: 'Аккаунт заблокирован', code: 'banned', ban: user.ban });
+  if (user.state !== 'deleted')
+    return res.status(400).json({ error: 'Аккаунт не удалён' });
+  user.state = 'active';
+  user.deletedAt = null;
+  logHistory(user, 'Аккаунт восстановлен', req);
+  const session = createSession(user, req);
+  save();
+  res.json({ token: sign(user, session.id), user: { ...publicUser(user), email: user.email } });
+});
+
 // ---------- USERS ----------
 app.get('/api/users/me', authRequired, (req, res) => res.json(publicUser(req.user)));
 
@@ -197,6 +226,14 @@ app.put('/api/users/me', authRequired, upload.single('avatar'), (req, res) => {
 app.get('/api/users/:id', authOptional, (req, res) => {
   const user = userById(req.params.id);
   if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (user.ban && user.ban.until && user.ban.until < Date.now()) {
+    user.ban = null;
+    user.isBlocked = false;
+  }
+  if (user.state === 'deleted')
+    return res.json({ id: user.id, deleted: true, deletedAt: user.deletedAt || null });
+  if (user.ban || user.isBlocked)
+    return res.json({ id: user.id, blocked: true, reason: user.ban?.reason || 'Нарушение правил', until: user.ban?.until || null, permanent: !user.ban?.until });
   const me = req.user?.id;
   const db = get();
   const friend = me ? areFriends(me, user.id) : false;
@@ -1563,6 +1600,19 @@ app.post('/api/vkid/apps/:name/connect', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/vkid/delete', authRequired, async (req, res) => {
+  if (!(await bcrypt.compare(req.body.password || '', req.user.password)))
+    return res.status(400).json({ error: 'Неверный пароль' });
+  req.user.state = 'deleted';
+  req.user.deletedAt = Date.now();
+  get().sessions.forEach((s) => {
+    if (s.userId === req.user.id) s.terminated = true;
+  });
+  logHistory(req.user, 'Аккаунт удалён', req);
+  save();
+  res.json({ ok: true });
+});
+
 // ---------- ADMIN ----------
 const adminRequired = (req, res, next) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Доступ только для администраторов' });
@@ -1590,6 +1640,10 @@ app.get('/api/admin/stats', authRequired, adminRequired, (req, res) => {
     gifts: db.gifts.length,
     verifiedUsers: db.users.filter((u) => u.verified).length,
     blockedUsers: db.users.filter((u) => u.isBlocked).length,
+    bannedUsers: db.users.filter((u) => u.ban || u.isBlocked).length,
+    deletedUsers: db.users.filter((u) => u.state === 'deleted').length,
+    reportsOpen: db.reports.filter((r) => !r.resolved).length,
+    reportsTotal: db.reports.length,
   });
 });
 
@@ -1602,7 +1656,9 @@ app.get('/api/admin/users', authRequired, adminRequired, (req, res) => {
       ...publicUser(u),
       email: u.email,
       role: u.role || 'user',
-      isBlocked: !!u.isBlocked,
+      isBlocked: !!(u.isBlocked || u.ban),
+      state: u.state || 'active',
+      ban: u.ban ? { reason: u.ban.reason, until: u.ban.until, permanent: !u.ban.until } : null,
       posts: get().posts.filter((p) => p.authorType === 'user' && p.authorId === u.id).length,
       createdAt: u.lastSeen || null,
     }))
@@ -1618,18 +1674,114 @@ app.post('/api/admin/users/:id/verify', authRequired, adminRequired, (req, res) 
   res.json({ ok: true, verified: u.verified });
 });
 
+function adminLog(req, action, targetId, details) {
+  get().adminLogs.push({ id: nextId(), adminId: req.user.id, action, targetId: targetId ?? null, details: details || '', createdAt: Date.now() });
+  save();
+}
+
+function terminateUserSessions(userId) {
+  get().sessions.forEach((s) => {
+    if (s.userId === userId) s.terminated = true;
+  });
+}
+
+app.post('/api/admin/users/:id/ban', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя заблокировать себя' });
+  const days = Number(req.body.days);
+  u.ban = {
+    reason: req.body.reason || 'Нарушение правил',
+    until: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+    at: Date.now(),
+    by: req.user.id,
+  };
+  u.isBlocked = true;
+  terminateUserSessions(u.id);
+  adminLog(req, 'Блокировка аккаунта', u.id, `${u.ban.reason}${u.ban.until ? ` до ${new Date(u.ban.until).toLocaleString('ru-RU')}` : ' (навсегда)'}`);
+  save();
+  res.json({ ok: true, ban: u.ban });
+});
+
+app.post('/api/admin/users/:id/unban', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  u.ban = null;
+  u.isBlocked = false;
+  adminLog(req, 'Разблокировка аккаунта', u.id);
+  save();
+  res.json({ ok: true });
+});
+
 app.post('/api/admin/users/:id/block', authRequired, adminRequired, (req, res) => {
   const u = userById(req.params.id);
   if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
   if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя заблокировать себя' });
-  u.isBlocked = !!req.body.blocked;
-  if (u.isBlocked) {
-    get().sessions.forEach((s) => {
-      if (s.userId === u.id) s.terminated = true;
-    });
+  if (req.body.blocked) {
+    u.ban = { reason: 'Нарушение правил', until: null, at: Date.now(), by: req.user.id };
+    u.isBlocked = true;
+    terminateUserSessions(u.id);
+  } else {
+    u.ban = null;
+    u.isBlocked = false;
   }
+  adminLog(req, req.body.blocked ? 'Блокировка аккаунта' : 'Разблокировка аккаунта', u.id, u.ban?.reason);
   save();
-  res.json({ ok: true, isBlocked: u.isBlocked });
+  res.json({ ok: true, isBlocked: !!u.isBlocked });
+});
+
+app.post('/api/admin/users/:id/delete', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (u.id === req.user.id) return res.status(400).json({ error: 'Нельзя удалить свой аккаунт из админки' });
+  u.state = 'deleted';
+  u.deletedAt = Date.now();
+  terminateUserSessions(u.id);
+  adminLog(req, 'Удаление аккаунта', u.id, u.email);
+  save();
+  res.json({ ok: true, state: 'deleted' });
+});
+
+app.post('/api/admin/users/:id/restore', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  u.state = 'active';
+  u.deletedAt = null;
+  u.ban = null;
+  u.isBlocked = false;
+  adminLog(req, 'Восстановление аккаунта', u.id, u.email);
+  save();
+  res.json({ ok: true, state: 'active' });
+});
+
+app.post('/api/admin/users/:id/warn', authRequired, adminRequired, (req, res) => {
+  const u = userById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
+  const text = req.body.text || 'Нарушайте правила сообщества';
+  notify(u.id, 'system', `⚠️ Предупреждение от администрации: ${text}`, '/settings');
+  adminLog(req, 'Предупреждение', u.id, text);
+  save();
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/logs', authRequired, adminRequired, (req, res) => {
+  res.json(
+    get()
+      .adminLogs.slice(-100)
+      .reverse()
+      .map((l) => ({ ...l, admin: publicUser(userById(l.adminId)) }))
+  );
+});
+
+app.post('/api/admin/broadcast', authRequired, adminRequired, (req, res) => {
+  const text = (req.body.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'Введите текст рассылки' });
+  get().users.filter((u) => u.state !== 'deleted' && !(u.ban || u.isBlocked)).forEach((u) => {
+    notify(u.id, 'system', `📢 ${text}`, '/');
+  });
+  adminLog(req, 'Рассылка уведомлений', null, text);
+  save();
+  res.json({ ok: true, sent: get().users.length });
 });
 
 app.post('/api/admin/users/:id/role', authRequired, adminRequired, (req, res) => {
@@ -1688,6 +1840,85 @@ app.delete('/api/admin/comments/:id', authRequired, adminRequired, (req, res) =>
   const id = Number(req.params.id);
   db.comments = db.comments.filter((c) => c.id !== id);
   db.photoComments = db.photoComments.filter((c) => c.id !== id);
+  save();
+  res.json({ ok: true });
+});
+
+// ---------- REPORTS ----------
+app.post('/api/reports', authRequired, (req, res) => {
+  const { targetType, targetId, reason } = req.body;
+  if (!['post', 'comment', 'user', 'community'].includes(targetType) || !targetId)
+    return res.status(400).json({ error: 'Некорректная жалоба' });
+  const db = get();
+  if (db.reports.some((r) => !r.resolved && r.reporterId === req.user.id && r.targetType === targetType && r.targetId === Number(targetId)))
+    return res.status(400).json({ error: 'Вы уже отправили жалобу на это' });
+  db.reports.push({ id: nextId(), reporterId: req.user.id, targetType, targetId: Number(targetId), reason: reason || '', resolved: false, createdAt: Date.now() });
+  save();
+  res.json({ ok: true });
+});
+
+function reportTargetInfo(r) {
+  const db = get();
+  if (r.targetType === 'post') {
+    const p = db.posts.find((x) => x.id === r.targetId);
+    return p ? { label: (p.text || '(без текста)').slice(0, 100), author: publicUser(userById(p.authorId)) } : { label: '(запись уже удалена)' };
+  }
+  if (r.targetType === 'comment') {
+    const c = db.comments.find((x) => x.id === r.targetId);
+    return c ? { label: (c.text || '').slice(0, 100), author: publicUser(userById(c.authorId)) } : { label: '(комментарий уже удалён)' };
+  }
+  if (r.targetType === 'user') {
+    const u = userById(r.targetId);
+    return u ? { label: `Профиль: ${u.firstName} ${u.lastName}`, author: publicUser(u) } : { label: '(профиль не найден)' };
+  }
+  if (r.targetType === 'community') {
+    const c = db.communities.find((x) => x.id === r.targetId);
+    return c ? { label: `Сообщество: ${c.name}` } : { label: '(сообщество не найдено)' };
+  }
+  return { label: '(объект не найден)' };
+}
+
+app.get('/api/admin/reports', authRequired, adminRequired, (req, res) => {
+  res.json(
+    get()
+      .reports.filter((r) => !r.resolved)
+      .reverse()
+      .map((r) => ({ ...r, reporter: publicUser(userById(r.reporterId)), target: reportTargetInfo(r) }))
+  );
+});
+
+app.post('/api/admin/reports/:id/resolve', authRequired, adminRequired, (req, res) => {
+  const db = get();
+  const r = db.reports.find((x) => x.id === Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Жалоба не найдена' });
+  if (req.body.action === 'delete') {
+    if (r.targetType === 'post') {
+      db.posts = db.posts.filter((p) => p.id !== r.targetId && p.repostOf !== r.targetId);
+      db.comments = db.comments.filter((c) => c.postId !== r.targetId);
+      adminLog(req, 'Удаление записи (жалоба)', r.targetId, r.reason);
+    } else if (r.targetType === 'comment') {
+      db.comments = db.comments.filter((c) => c.id !== r.targetId);
+      db.photoComments = db.photoComments.filter((c) => c.id !== r.targetId);
+      adminLog(req, 'Удаление комментария (жалоба)', r.targetId, r.reason);
+    } else if (r.targetType === 'community') {
+      db.communities = db.communities.filter((c) => c.id !== r.targetId);
+      db.communityMembers = db.communityMembers.filter((m) => m.communityId !== r.targetId);
+      db.posts = db.posts.filter((p) => !(p.ownerType === 'community' && p.ownerId === r.targetId));
+      adminLog(req, 'Удаление сообщества (жалоба)', r.targetId, r.reason);
+    } else if (r.targetType === 'user') {
+      const u = userById(r.targetId);
+      if (u && u.id !== req.user.id) {
+        u.ban = { reason: r.reason || 'Нарушение правил', until: null, at: Date.now(), by: req.user.id };
+        u.isBlocked = true;
+        terminateUserSessions(u.id);
+        adminLog(req, 'Блокировка аккаунта (жалоба)', u.id, r.reason);
+      }
+    }
+  } else {
+    adminLog(req, 'Жалоба отклонена', r.targetId, r.targetType);
+  }
+  r.resolved = true;
+  r.resolvedAt = Date.now();
   save();
   res.json({ ok: true });
 });

@@ -15,7 +15,14 @@ function authRequired(req, res, next) {
     const payload = jwt.verify(token, SECRET);
     const user = get().users.find((u) => u.id === payload.id);
     if (!user) return res.status(401).json({ error: 'Пользователь не найден' });
-    if (user.isBlocked) return res.status(403).json({ error: 'Аккаунт заблокирован администратором' });
+    if (user.ban && user.ban.until && user.ban.until < Date.now()) {
+      user.ban = null;
+      user.isBlocked = false;
+      save();
+    }
+    if (user.state === 'deleted') return res.status(403).json({ error: 'Аккаунт удалён', code: 'deleted' });
+    if (user.ban || user.isBlocked)
+      return res.status(403).json({ error: 'Аккаунт заблокирован', code: 'banned', ban: user.ban || { reason: 'Нарушение правил', until: null } });
     if (payload.sid) {
       const session = get().sessions.find((s) => s.id === payload.sid && s.userId === user.id);
       if (!session || session.terminated) return res.status(401).json({ error: 'Сессия завершена' });
@@ -37,7 +44,7 @@ function authOptional(req, res, next) {
     try {
       const payload = jwt.verify(token, SECRET);
       const user = get().users.find((u) => u.id === payload.id) || null;
-      if (user && !user.isBlocked) {
+      if (user && !user.isBlocked && user.state !== 'deleted' && !user.ban) {
         if (payload.sid) {
           const session = get().sessions.find((s) => s.id === payload.sid && s.userId === user.id);
           if (session && !session.terminated) {

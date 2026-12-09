@@ -27,6 +27,7 @@ import Docs from './pages/Docs';
 import Games from './pages/Games';
 import VKID from './pages/VKID';
 import Admin from './pages/Admin';
+import { BannedScreen, DeletedScreen } from './components/AccountGate';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -36,6 +37,7 @@ export default function App() {
   const [loading, setLoading] = useState(!!getToken());
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [gate, setGate] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
   const isVkId = location.pathname.startsWith('/vkid');
@@ -49,9 +51,14 @@ export default function App() {
     try {
       const user = await api('/users/me');
       setMe(user);
+      setGate(null);
     } catch (e) {
-      setToken(null);
       setMe(null);
+      if (e.data?.code === 'banned') setGate({ type: 'banned', data: e.data });
+      else if (e.data?.code === 'deleted') setGate({ type: 'deleted' });
+      else {
+        setToken(null);
+      }
     }
   }, []);
 
@@ -80,6 +87,7 @@ export default function App() {
   const login = (token, user) => {
     setToken(token);
     setMe(user);
+    setGate(null);
     connectSocket();
   };
   const logout = () => {
@@ -90,6 +98,9 @@ export default function App() {
   };
 
   if (loading) return <div className="empty">Загрузка…</div>;
+
+  if (gate?.type === 'banned') return <BannedScreen ban={gate.data.ban} />;
+  if (gate?.type === 'deleted') return <DeletedScreen onRestored={login} />;
 
   const guarded = (el) => (me ? el : <Navigate to="/login" replace />);
 

@@ -10,7 +10,12 @@ export async function api(path, options = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`/api${path}`, { ...options, headers, body: options.body instanceof FormData ? options.body : options.body ? JSON.stringify(options.body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Ошибка запроса');
+  if (!res.ok) {
+    const err = new Error(data.error || 'Ошибка запроса');
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data;
 }
 

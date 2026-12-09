@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
 import Verified from '../components/Verified';
+import { DeletedProfilePage, BlockedProfilePage } from '../components/AccountGate';
 
 const calcAge = (b) => {
   const m = String(b || '').match(/(\d{2})\.(\d{2})\.(\d{4})/);
@@ -62,6 +63,17 @@ export default function Profile() {
     const conv = await api('/conversations', { method: 'POST', body: { userIds: [user.id] } });
     window.location.href = `/im/${conv.id}`;
   };
+
+  const reportUser = async () => {
+    const reason = window.prompt('Укажите причину жалобы на страницу:', '');
+    if (reason === null) return;
+    try {
+      await api('/reports', { method: 'POST', body: { targetType: 'user', targetId: user.id, reason } });
+      window.alert('Жалоба отправлена администрации');
+    } catch (e) {
+      window.alert(e.message);
+    }
+  };
   const sendGift = async (giftId) => {
     await api('/gifts/send', { method: 'POST', body: { userId: user.id, giftId } });
     setGiftModal(false);
@@ -95,6 +107,9 @@ export default function Profile() {
     ['Веб-сайт', user.website, user.website ? <a href={user.website} target="_blank" rel="noreferrer">{user.website}</a> : null],
   ].filter(([, v]) => v);
 
+  if (user.deleted) return <DeletedProfilePage />;
+  if (user.blocked) return <BlockedProfilePage user={user} />;
+
   return (
     <div className="content">
       <div className="profile-cover">
@@ -120,6 +135,7 @@ export default function Profile() {
             ) : (
               <button className="btn btn--secondary" onClick={blockUser}>Заблокировать</button>
             ))}
+            {!isMe && <button className="btn btn--secondary" onClick={reportUser}>⚑ Пожаловаться</button>}
           </div>
         </div>
       </div>

@@ -5,6 +5,27 @@ import { useApp } from '../App';
 import Avatar from '../components/Avatar';
 import Verified from '../components/Verified';
 
+const BAN_TERMS = [
+  ['1', '1 день'],
+  ['7', '7 дней'],
+  ['30', '30 дней'],
+  ['0', 'Навсегда'],
+];
+
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal__head">
+          <b>{title}</b>
+          <button className="modal__close" onClick={onClose}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { me } = useApp();
   const [tab, setTab] = useState('stats');
@@ -13,23 +34,32 @@ export default function Admin() {
   const [posts, setPosts] = useState([]);
   const [comments, setComments] = useState([]);
   const [communities, setCommunities] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [logs, setLogs] = useState([]);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
+  const [banModal, setBanModal] = useState(null);
+  const [warnModal, setWarnModal] = useState(null);
+  const [broadcast, setBroadcast] = useState('');
 
   const loadAll = async (query = '') => {
     try {
-      const [s, u, p, c, com] = await Promise.all([
+      const [s, u, p, c, com, r, l] = await Promise.all([
         api('/admin/stats'),
         api(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ''}`),
         api('/admin/posts'),
         api('/admin/comments'),
         api('/communities'),
+        api('/admin/reports'),
+        api('/admin/logs'),
       ]);
       setStats(s);
       setUsers(u);
       setPosts(p);
       setComments(c);
       setCommunities(com);
+      setReports(r);
+      setLogs(l);
       setError('');
     } catch (e) {
       setError(e.message);
@@ -49,6 +79,27 @@ export default function Admin() {
     }
   };
 
+  const doBan = (reason, days) =>
+    action(async () => {
+      await api(`/admin/users/${banModal.id}/ban`, { method: 'POST', body: { reason, days: Number(days) } });
+      setBanModal(null);
+    });
+
+  const doWarn = (text) =>
+    action(async () => {
+      await api(`/admin/users/${warnModal.id}/warn`, { method: 'POST', body: { text } });
+      setWarnModal(null);
+    });
+
+  const doBroadcast = (e) => {
+    e.preventDefault();
+    action(async () => {
+      await api('/admin/broadcast', { method: 'POST', body: { text: broadcast } });
+      setBroadcast('');
+      window.alert('Рассылка отправлена');
+    });
+  };
+
   if (error && !stats) return <div className="page"><div className="card" style={{ padding: 20 }}>⚠️ {error}</div></div>;
 
   return (
@@ -57,41 +108,57 @@ export default function Admin() {
         {[
           ['stats', '📊 Статистика'],
           ['users', '👥 Пользователи'],
+          ['reports', '🚩 Жалобы'],
           ['content', '📝 Контент'],
           ['communities', '🏛 Сообщества'],
+          ['logs', '🕘 Логи'],
         ].map(([id, label]) => (
-          <button key={id} className={tab === id ? 'admin-tab active' : 'admin-tab'} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className={tab === id ? 'admin-tab active' : 'admin-tab'} onClick={() => setTab(id)}>
+            {label}{id === 'reports' && reports.length > 0 ? ` (${reports.length})` : ''}
+          </button>
         ))}
       </div>
 
       {error && <div className="error-text">{error}</div>}
 
       {tab === 'stats' && stats && (
-        <div className="admin-stats">
-          {[
-            ['Пользователей', stats.users, '👤'],
-            ['Онлайн', stats.online, '🟢'],
-            ['Записей', stats.posts, '📝'],
-            ['Комментариев', stats.comments, '💬'],
-            ['Сообщений', stats.messages, '✉️'],
-            ['Сообществ', stats.communities, '🏛'],
-            ['Фотографий', stats.photos, '📷'],
-            ['Аудиозаписей', stats.audios, '🎵'],
-            ['Видео', stats.videos, '🎬'],
-            ['Историй', stats.stories, '📸'],
-            ['Документов', stats.docs, '📄'],
-            ['Заметок', stats.notes, '🗒'],
-            ['Подарков отправлено', stats.gifts, '🎁'],
-            ['Подтверждённых страниц', stats.verifiedUsers, '✅'],
-            ['Заблокированных', stats.blockedUsers, '⛔'],
-          ].map(([label, value, icon]) => (
-            <div className="admin-stat" key={label}>
-              <span className="admin-stat__icon">{icon}</span>
-              <b>{value}</b>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="admin-stats">
+            {[
+              ['Пользователей', stats.users, '👤'],
+              ['Онлайн', stats.online, '🟢'],
+              ['Записей', stats.posts, '📝'],
+              ['Комментариев', stats.comments, '💬'],
+              ['Сообщений', stats.messages, '✉️'],
+              ['Сообществ', stats.communities, '🏛'],
+              ['Фотографий', stats.photos, '📷'],
+              ['Аудиозаписей', stats.audios, '🎵'],
+              ['Видео', stats.videos, '🎬'],
+              ['Историй', stats.stories, '📸'],
+              ['Документов', stats.docs, '📄'],
+              ['Заметок', stats.notes, '🗒'],
+              ['Подарков отправлено', stats.gifts, '🎁'],
+              ['Подтверждённых страниц', stats.verifiedUsers, '✅'],
+              ['Заблокированных', stats.bannedUsers, '⛔'],
+              ['Удалённых аккаунтов', stats.deletedUsers, '🗑'],
+              ['Открытых жалоб', stats.reportsOpen, '🚩'],
+              ['Жалоб всего', stats.reportsTotal, '📮'],
+            ].map(([label, value, icon]) => (
+              <div className="admin-stat" key={label}>
+                <span className="admin-stat__icon">{icon}</span>
+                <b>{value}</b>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="card" style={{ padding: 16, marginTop: 16 }}>
+            <h3 style={{ marginBottom: 10 }}>📢 Рассылка уведомлений всем пользователям</h3>
+            <form className="admin-search" onSubmit={doBroadcast}>
+              <input placeholder="Текст объявления" value={broadcast} onChange={(e) => setBroadcast(e.target.value)} required />
+              <button className="btn">Отправить</button>
+            </form>
+          </div>
+        </>
       )}
 
       {tab === 'users' && (
@@ -107,7 +174,11 @@ export default function Admin() {
                 <Link to={`/profile/${u.id}`} className="member-row__name">
                   {u.fullName}{u.verified && <Verified size={14} />}
                 </Link>
-                <span className="muted">{u.email} · {u.posts} запис. {u.isBlocked ? '· ЗАБЛОКИРОВАН' : ''}</span>
+                <span className="muted">
+                  {u.email} · {u.posts} запис.
+                  {u.state === 'deleted' && ' · УДАЛЁН'}
+                  {u.ban && ` · БАН: ${u.ban.reason} (${u.ban.permanent ? 'навсегда' : `до ${new Date(u.ban.until).toLocaleDateString('ru-RU')}`})`}
+                </span>
               </div>
               <div className="member-row__actions">
                 <select value={u.role} onChange={(e) => action(() => api(`/admin/users/${u.id}/role`, { method: 'POST', body: { role: e.target.value } }))} disabled={u.id === me.id}>
@@ -117,8 +188,46 @@ export default function Admin() {
                 <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/verify`, { method: 'POST', body: { verified: !u.verified } }))}>
                   {u.verified ? 'Снять галочку' : '✅ Подтвердить'}
                 </button>
-                <button className="btn btn-secondary admin-danger" disabled={u.id === me.id} onClick={() => action(() => api(`/admin/users/${u.id}/block`, { method: 'POST', body: { blocked: !u.isBlocked } }))}>
-                  {u.isBlocked ? 'Разблокировать' : 'Заблокировать'}
+                {u.ban ? (
+                  <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/unban`, { method: 'POST', body: {} }))}>Разбанить</button>
+                ) : (
+                  <button className="btn btn-secondary admin-danger" disabled={u.id === me.id} onClick={() => setBanModal(u)}>Заблокировать</button>
+                )}
+                <button className="btn btn-secondary" disabled={u.id === me.id} onClick={() => setWarnModal(u)}>⚠️ Предупредить</button>
+                {u.state === 'deleted' ? (
+                  <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/users/${u.id}/restore`, { method: 'POST', body: {} }))}>Восстановить</button>
+                ) : (
+                  <button className="btn btn-secondary admin-danger" disabled={u.id === me.id} onClick={() => { if (window.confirm(`Удалить аккаунт ${u.fullName}?`)) action(() => api(`/admin/users/${u.id}/delete`, { method: 'POST', body: {} })); }}>Удалить акк.</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'reports' && (
+        <div className="card" style={{ padding: 16 }}>
+          {reports.length === 0 && <p className="muted">Открытых жалоб нет</p>}
+          {reports.map((r) => (
+            <div className="admin-report" key={r.id}>
+              <div className="admin-report__main">
+                <b>
+                  {r.targetType === 'post' && '📝 Запись'}
+                  {r.targetType === 'comment' && '💬 Комментарий'}
+                  {r.targetType === 'user' && '👤 Профиль'}
+                  {r.targetType === 'community' && '🏛 Сообщество'}
+                  {r.target?.author && <> — {r.target.author.fullName}</>}
+                </b>
+                <span>{r.target?.label}</span>
+                {r.reason && <span className="muted">Причина: «{r.reason}»</span>}
+                <span className="muted">Отправил: {r.reporter?.fullName} · {timeAgo(r.createdAt)}</span>
+              </div>
+              <div className="member-row__actions">
+                <button className="btn btn-secondary admin-danger" onClick={() => action(() => api(`/admin/reports/${r.id}/resolve`, { method: 'POST', body: { action: 'delete' } }))}>
+                  Удалить контент
+                </button>
+                <button className="btn btn-secondary" onClick={() => action(() => api(`/admin/reports/${r.id}/resolve`, { method: 'POST', body: { action: 'dismiss' } }))}>
+                  Отклонить
                 </button>
               </div>
             </div>
@@ -177,6 +286,60 @@ export default function Admin() {
             </div>
           ))}
         </div>
+      )}
+
+      {tab === 'logs' && (
+        <div className="card" style={{ padding: 16 }}>
+          {logs.length === 0 && <p className="muted">Журнал пуст</p>}
+          {logs.map((l) => (
+            <div className="admin-log" key={l.id}>
+              <div>
+                <b>{l.action}</b>
+                <span className="muted">
+                  {l.admin ? `${l.admin.fullName}` : '—'}{l.details ? ` · ${l.details}` : ''}
+                </span>
+              </div>
+              <span className="muted">{timeAgo(l.createdAt)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {banModal && (
+        <Modal title={`Блокировка: ${banModal.fullName}`} onClose={() => setBanModal(null)}>
+          <form
+            className="modal__form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              doBan(new FormData(e.target).get('reason'), new FormData(e.target).get('days'));
+            }}
+          >
+            <input name="reason" placeholder="Причина блокировки" defaultValue="Нарушение правил" required />
+            <select name="days" defaultValue="0">
+              {BAN_TERMS.map(([v, label]) => (
+                <option key={v} value={v}>{label}</option>
+              ))}
+            </select>
+            <div className="muted">При блокировке все сессии пользователя будут завершены.</div>
+            <button className="btn admin-danger">Заблокировать</button>
+          </form>
+        </Modal>
+      )}
+
+      {warnModal && (
+        <Modal title={`Предупреждение: ${warnModal.fullName}`} onClose={() => setWarnModal(null)}>
+          <form
+            className="modal__form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              doWarn(new FormData(e.target).get('text'));
+            }}
+          >
+            <input name="text" placeholder="Текст предупреждения" defaultValue="Пожалуйста, соблюдайте правила" required />
+            <div className="muted">Пользователь получит уведомление.</div>
+            <button className="btn">Отправить</button>
+          </form>
+        </Modal>
       )}
     </div>
   );

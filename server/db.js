@@ -32,6 +32,8 @@ const empty = () => ({
   sessions: [],
   loginHistory: [],
   transactions: [],
+  reports: [],
+  adminLogs: [],
   counters: { id: 1 },
 });
 

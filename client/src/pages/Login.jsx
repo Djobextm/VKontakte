@@ -12,6 +12,8 @@ export default function Login() {
   const [demoCode, setDemoCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ban, setBan] = useState(null);
+  const [deleted, setDeleted] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -28,7 +30,23 @@ export default function Login() {
       }
       login(r.token, r.user);
     } catch (err) {
-      setError(err.message);
+      if (err.data?.code === 'banned') setBan(err.data.ban);
+      else if (err.data?.code === 'deleted') setDeleted(true);
+      else setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api('/auth/restore', { method: 'POST', body: { email, password } });
+      login(r.token, r.user);
+    } catch (err) {
+      if (err.data?.code === 'banned') setBan(err.data.ban);
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -42,7 +60,27 @@ export default function Login() {
       </div>
       <form className="card auth-card form" onSubmit={submit}>
         <h2 style={{ textAlign: 'center' }}>Вход</h2>
-        {!need2fa ? (
+        {ban ? (
+          <>
+            <div className="gate-mini">
+              <div className="gate-icon">🔒</div>
+              <b>Аккаунт заблокирован</b>
+              {ban.reason && <span className="muted">Причина: {ban.reason}</span>}
+              <span className="muted">{ban.until ? `Заблокирован до ${new Date(ban.until).toLocaleString('ru-RU')}` : 'Заблокирован навсегда'}</span>
+              <button className="btn btn-secondary" onClick={() => setBan(null)}>Назад</button>
+            </div>
+          </>
+        ) : deleted ? (
+          <>
+            <div className="gate-mini">
+              <div className="gate-icon">🗑️</div>
+              <b>Аккаунт удалён</b>
+              <span className="muted">Вы можете восстановить страницу</span>
+              <button className="btn" disabled={busy} onClick={restore}>{busy ? 'Восстановление…' : 'Восстановить'}</button>
+              <button className="btn btn-secondary" onClick={() => setDeleted(false)}>Назад</button>
+            </div>
+          </>
+        ) : !need2fa ? (
           <>
             <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             <input placeholder="Пароль" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />

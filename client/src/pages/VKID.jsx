@@ -32,6 +32,7 @@ export default function VKID() {
   const [form, setForm] = useState({});
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '', repeat: '' });
   const [pwOff, setPwOff] = useState('');
+  const [delPw, setDelPw] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [topup, setTopup] = useState('');
   const [payAmount, setPayAmount] = useState('');
@@ -103,6 +104,20 @@ export default function VKID() {
       setPwOff('');
       await loadAll();
       flash(r.twoFA ? 'Двухфакторная аутентификация включена' : 'Двухфакторная аутентификация выключена');
+    } catch (err) {
+      flash(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!window.confirm('Удалить аккаунт? Восстановить его можно будет только через форму восстановления.')) return;
+    setBusy(true);
+    try {
+      await api('/vkid/delete', { method: 'POST', body: { password: delPw } });
+      setDelPw('');
+      logout();
     } catch (err) {
       flash(err.message);
     } finally {
@@ -270,6 +285,17 @@ export default function VKID() {
                 )}
               </div>
             </>
+          )}
+
+          {tab === 'security' && (
+            <div className="vkid-card vkid-danger">
+              <h3>Удаление аккаунта</h3>
+              <p className="muted">Страница и все данные будут помечены удалёнными. Войти можно будет только через восстановление.</p>
+              <div className="vkid-row">
+                <input type="password" placeholder="Пароль для подтверждения" value={delPw} onChange={(e) => setDelPw(e.target.value)} />
+                <button className="btn admin-danger" disabled={busy || !delPw} onClick={deleteAccount}>Удалить аккаунт</button>
+              </div>
+            </div>
           )}
 
           {tab === 'sessions' && (
