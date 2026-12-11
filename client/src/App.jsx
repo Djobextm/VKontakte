@@ -43,7 +43,7 @@ export default function App() {
   const [gate, setGate] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const isVkId = location.pathname.startsWith('/vkid');
+  const isVkId = location.pathname.startsWith('/svyazid') || location.pathname.startsWith('/vkid');
 
   useEffect(() => {
     document.documentElement.dataset.theme = localStorage.getItem('svyaz_theme') || 'light';
@@ -128,8 +128,9 @@ export default function App() {
       <SeasonEffects />
       {me && isVkId && (
         <Routes>
-          <Route path="/vkid" element={<VKID />} />
-          <Route path="*" element={<Navigate to="/vkid" replace />} />
+          <Route path="/svyazid" element={<VKID />} />
+          <Route path="/vkid" element={<Navigate to="/svyazid" replace />} />
+          <Route path="*" element={<Navigate to="/svyazid" replace />} />
         </Routes>
       )}
       {me && !isVkId && <Header />}
@@ -159,7 +160,7 @@ export default function App() {
             <Route path="/gifts" element={guarded(<Gifts />)} />
             <Route path="/docs" element={guarded(<Docs />)} />
             <Route path="/games" element={guarded(<Games />)} />
-            <Route path="/vkid" element={<Navigate to="/vkid" replace />} />
+            <Route path="/vkid" element={<Navigate to="/svyazid" replace />} />
             <Route path="/admin" element={me.isAdmin || me.isModerator ? <Admin /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

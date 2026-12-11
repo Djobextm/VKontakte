@@ -7,13 +7,13 @@ import Verified from '../components/Verified';
 import { IconUser, IconShield, IconDesktop, IconClock, IconBell, IconCard, IconApps, IconDoor, IconBack } from '../components/icons';
 
 const MENU = [
-  { id: 'profile', label: 'Профиль', icon: 'IconUser' },
-  { id: 'security', label: 'Безопасность и вход', icon: 'IconShield' },
-  { id: 'sessions', label: 'Сессии и устройства', icon: 'IconDesktop' },
-  { id: 'history', label: 'История активности', icon: 'IconClock' },
-  { id: 'notifications', label: 'Уведомления', icon: 'IconBell' },
-  { id: 'payments', label: 'Платежи и переводы', icon: 'IconCard' },
-  { id: 'apps', label: 'Сервисы и сайты', icon: 'IconApps' },
+  { id: 'profile', label: 'Профиль', icon: IconUser },
+  { id: 'security', label: 'Безопасность и вход', icon: IconShield },
+  { id: 'sessions', label: 'Сессии и устройства', icon: IconDesktop },
+  { id: 'history', label: 'История активности', icon: IconClock },
+  { id: 'notifications', label: 'Уведомления', icon: IconBell },
+  { id: 'payments', label: 'Платежи и переводы', icon: IconCard },
+  { id: 'apps', label: 'Сервисы и сайты', icon: IconApps },
 ];
 
 export default function VKID() {
@@ -42,12 +42,12 @@ export default function VKID() {
 
   const loadAll = async () => {
     const [d, s, h, n, p, a] = await Promise.all([
-      api('/vkid'),
-      api('/vkid/sessions'),
-      api('/vkid/history'),
-      api('/vkid/notifications'),
-      api('/vkid/payments'),
-      api('/vkid/apps'),
+      api('/svyazid'),
+      api('/svyazid/sessions'),
+      api('/svyazid/history'),
+      api('/svyazid/notifications'),
+      api('/svyazid/payments'),
+      api('/svyazid/apps'),
     ]);
     setData(d);
     setForm({ firstName: d.firstName, lastName: d.lastName, phone: d.phone, sex: d.sex, birthday: d.birthday });
@@ -71,7 +71,7 @@ export default function VKID() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/vkid/profile', { method: 'PUT', body: form });
+      await api('/svyazid/profile', { method: 'PUT', body: form });
       await loadAll();
       flash('Изменения сохранены');
     } catch (err) {
@@ -86,7 +86,7 @@ export default function VKID() {
     if (pw.newPassword !== pw.repeat) return flash('Пароли не совпадают');
     setBusy(true);
     try {
-      await api('/vkid/password', { method: 'POST', body: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } });
+      await api('/svyazid/password', { method: 'POST', body: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } });
       setPw({ currentPassword: '', newPassword: '', repeat: '' });
       await loadAll();
       flash('Пароль изменён, другие сессии завершены');
@@ -101,7 +101,7 @@ export default function VKID() {
     setBusy(true);
     try {
       const body = enable ? { enabled: true } : { enabled: false, password: pwOff };
-      const r = await api('/vkid/2fa', { method: 'POST', body });
+      const r = await api('/svyazid/2fa', { method: 'POST', body });
       setCodes(r.codes || []);
       setPwOff('');
       await loadAll();
@@ -117,7 +117,7 @@ export default function VKID() {
     if (!window.confirm('Удалить аккаунт? Восстановить его можно будет только через форму восстановления.')) return;
     setBusy(true);
     try {
-      await api('/vkid/delete', { method: 'POST', body: { password: delPw } });
+      await api('/svyazid/delete', { method: 'POST', body: { password: delPw } });
       setDelPw('');
       logout();
     } catch (err) {
@@ -128,26 +128,26 @@ export default function VKID() {
   };
 
   const regenCodes = async () => {
-    const r = await api('/vkid/codes/regenerate', { method: 'POST', body: {} });
+    const r = await api('/svyazid/codes/regenerate', { method: 'POST', body: {} });
     setCodes(r.codes);
     flash('Новые резервные коды сгенерированы');
   };
 
   const endSession = async (id) => {
-    const r = await api(`/vkid/sessions/${id}`, { method: 'DELETE' });
+    const r = await api(`/svyazid/sessions/${id}`, { method: 'DELETE' });
     if (r.current) return logout();
     await loadAll();
     flash('Сессия завершена');
   };
 
   const endOthers = async () => {
-    await api('/vkid/sessions/others', { method: 'DELETE' });
+    await api('/svyazid/sessions/others', { method: 'DELETE' });
     await loadAll();
     flash('Все другие сессии завершены');
   };
 
   const saveNotif = async (patch) => {
-    const r = await api('/vkid/notifications', { method: 'PUT', body: patch });
+    const r = await api('/svyazid/notifications', { method: 'PUT', body: patch });
     setNotif(r);
   };
 
@@ -155,7 +155,7 @@ export default function VKID() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/vkid/cards', { method: 'POST', body: { number: cardNumber } });
+      await api('/svyazid/cards', { method: 'POST', body: { number: cardNumber } });
       setCardNumber('');
       await loadAll();
       flash('Карта привязана');
@@ -170,7 +170,7 @@ export default function VKID() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/vkid/payments/topup', { method: 'POST', body: { amount: topup } });
+      await api('/svyazid/payments/topup', { method: 'POST', body: { amount: topup } });
       setTopup('');
       await loadAll();
       flash('Пополнение выполнено');
@@ -185,7 +185,7 @@ export default function VKID() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/vkid/payments/pay', { method: 'POST', body: { amount: payAmount, title: payTitle } });
+      await api('/svyazid/payments/pay', { method: 'POST', body: { amount: payAmount, title: payTitle } });
       setPayAmount('');
       setPayTitle('');
       await loadAll();
@@ -212,7 +212,7 @@ export default function VKID() {
         <aside className="vkid-menu">
           {MENU.map((m) => (
             <button key={m.id} className={tab === m.id ? 'vkid-menu__item active' : 'vkid-menu__item'} onClick={() => setTab(m.id)}>
-              <span className="vkid-menu__icon"><m.Icon size={16} /></span>
+              <span className="vkid-menu__icon"><m.icon size={16} /></span>
               {m.label}
             </button>
           ))}
@@ -382,7 +382,7 @@ export default function VKID() {
                 {pay.cards.map((c) => (
                   <div className="vkid-cardrow" key={c.id}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconCard size={14} /> {c.name}</span>
-                    <button className="btn btn-secondary" onClick={async () => { await api(`/vkid/cards/${c.id}`, { method: 'DELETE' }); await loadAll(); }}>Удалить</button>
+                    <button className="btn btn-secondary" onClick={async () => { await api(`/svyazid/cards/${c.id}`, { method: 'DELETE' }); await loadAll(); }}>Удалить</button>
                   </div>
                 ))}
                 <form className="vkid-row" onSubmit={addCard}>
@@ -414,11 +414,11 @@ export default function VKID() {
               {apps.map((a) => (
                 <div className="vkid-cardrow" key={a.name}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconApps size={14} /> {a.name} <span className="muted">с {timeAgo(a.connectedAt)}</span></span>
-                  <button className="btn btn-secondary" onClick={async () => { await api(`/vkid/apps/${encodeURIComponent(a.name)}/disconnect`, { method: 'POST', body: {} }); await loadAll(); }}>Отключить</button>
+                  <button className="btn btn-secondary" onClick={async () => { await api(`/svyazid/apps/${encodeURIComponent(a.name)}/disconnect`, { method: 'POST', body: {} }); await loadAll(); }}>Отключить</button>
                 </div>
               ))}
               {!apps.some((a) => a.name === 'Связь') && (
-                <button className="btn" onClick={async () => { await api('/vkid/apps/' + encodeURIComponent('Связь') + '/connect', { method: 'POST', body: {} }); await loadAll(); }}>Подключить «Связь»</button>
+                <button className="btn" onClick={async () => { await api('/svyazid/apps/' + encodeURIComponent('Связь') + '/connect', { method: 'POST', body: {} }); await loadAll(); }}>Подключить «Связь»</button>
               )}
             </div>
           )}

@@ -55,7 +55,7 @@ export default function Header() {
           {menuOpen && (
             <div className="dropdown">
               <Link to={`/profile/${me.id}`} onClick={() => setMenuOpen(false)}>Моя страница</Link>
-              <Link to="/vkid" onClick={() => setMenuOpen(false)}>Управление SVYAZ ID</Link>
+              <Link to="/svyazid" onClick={() => setMenuOpen(false)}>Управление SVYAZ ID</Link>
               <Link to="/settings" onClick={() => setMenuOpen(false)}>Настройки</Link>
               {(me.isAdmin || me.isModerator) && <Link to="/admin" onClick={() => setMenuOpen(false)}>Админ-панель</Link>}
               <button onClick={logout}>Выйти</button>

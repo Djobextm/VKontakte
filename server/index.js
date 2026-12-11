@@ -1648,9 +1648,9 @@ const vkidMe = (u) => ({
   emailConfirmed: true,
 });
 
-app.get('/api/vkid', authRequired, (req, res) => res.json(vkidMe(req.user)));
+app.get('/api/svyazid', authRequired, (req, res) => res.json(vkidMe(req.user)));
 
-app.put('/api/vkid/profile', authRequired, (req, res) => {
+app.put('/api/svyazid/profile', authRequired, (req, res) => {
   ['firstName', 'lastName', 'phone', 'sex', 'birthday'].forEach((f) => {
     if (req.body[f] !== undefined) req.user[f] = req.body[f];
   });
@@ -1659,7 +1659,7 @@ app.put('/api/vkid/profile', authRequired, (req, res) => {
   res.json(vkidMe(req.user));
 });
 
-app.post('/api/vkid/password', authRequired, async (req, res) => {
+app.post('/api/svyazid/password', authRequired, async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   if (!(await bcrypt.compare(currentPassword || '', req.user.password)))
     return res.status(400).json({ error: 'Текущий пароль неверный' });
@@ -1674,7 +1674,7 @@ app.post('/api/vkid/password', authRequired, async (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/vkid/2fa', authRequired, async (req, res) => {
+app.post('/api/svyazid/2fa', authRequired, async (req, res) => {
   const { enabled, password } = req.body;
   if (enabled) {
     req.user.twoFA = true;
@@ -1693,11 +1693,11 @@ app.post('/api/vkid/2fa', authRequired, async (req, res) => {
   res.json({ ok: true, twoFA: req.user.twoFA, codes: req.user.reserveCodes });
 });
 
-app.get('/api/vkid/codes', authRequired, (req, res) => {
+app.get('/api/svyazid/codes', authRequired, (req, res) => {
   res.json({ codes: req.user.reserveCodes || [] });
 });
 
-app.post('/api/vkid/codes/regenerate', authRequired, (req, res) => {
+app.post('/api/svyazid/codes/regenerate', authRequired, (req, res) => {
   req.user.reserveCodes = Array.from({ length: 10 }, () =>
     Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase()
   );
@@ -1705,7 +1705,7 @@ app.post('/api/vkid/codes/regenerate', authRequired, (req, res) => {
   res.json({ codes: req.user.reserveCodes });
 });
 
-app.get('/api/vkid/sessions', authRequired, (req, res) => {
+app.get('/api/svyazid/sessions', authRequired, (req, res) => {
   const list = get()
     .sessions.filter((s) => s.userId === req.user.id && !s.terminated)
     .sort((a, b) => b.lastActive - a.lastActive)
@@ -1713,7 +1713,7 @@ app.get('/api/vkid/sessions', authRequired, (req, res) => {
   res.json(list);
 });
 
-app.delete('/api/vkid/sessions/others', authRequired, (req, res) => {
+app.delete('/api/svyazid/sessions/others', authRequired, (req, res) => {
   let n = 0;
   get().sessions.forEach((s) => {
     if (s.userId === req.user.id && !s.terminated && s.id !== req.sessionId) {
@@ -1726,7 +1726,7 @@ app.delete('/api/vkid/sessions/others', authRequired, (req, res) => {
   res.json({ ok: true, ended: n });
 });
 
-app.delete('/api/vkid/sessions/:id', authRequired, (req, res) => {
+app.delete('/api/svyazid/sessions/:id', authRequired, (req, res) => {
   const s = get().sessions.find((x) => x.id === req.params.id && x.userId === req.user.id);
   if (!s) return res.status(404).json({ error: 'Сессия не найдена' });
   s.terminated = true;
@@ -1736,7 +1736,7 @@ app.delete('/api/vkid/sessions/:id', authRequired, (req, res) => {
   res.json({ ok: true, current: isCurrent });
 });
 
-app.get('/api/vkid/history', authRequired, (req, res) => {
+app.get('/api/svyazid/history', authRequired, (req, res) => {
   res.json(
     get()
       .loginHistory.filter((h) => h.userId === req.user.id)
@@ -1745,18 +1745,18 @@ app.get('/api/vkid/history', authRequired, (req, res) => {
   );
 });
 
-app.get('/api/vkid/notifications', authRequired, (req, res) => {
+app.get('/api/svyazid/notifications', authRequired, (req, res) => {
   res.json(req.user.notifSettings || { comments: true, likes: true, messages: true, friends: true, mentions: true, events: true, sound: true, email: true });
 });
 
-app.put('/api/vkid/notifications', authRequired, (req, res) => {
+app.put('/api/svyazid/notifications', authRequired, (req, res) => {
   const cur = req.user.notifSettings || {};
   req.user.notifSettings = { ...cur, ...req.body };
   save();
   res.json(req.user.notifSettings);
 });
 
-app.get('/api/vkid/payments', authRequired, (req, res) => {
+app.get('/api/svyazid/payments', authRequired, (req, res) => {
   const tx = get()
     .transactions.filter((t) => t.userId === req.user.id)
     .sort((a, b) => b.createdAt - a.createdAt);
@@ -1764,7 +1764,7 @@ app.get('/api/vkid/payments', authRequired, (req, res) => {
   res.json({ cards: req.user.cards || [], transactions: tx.slice(0, 50), balance });
 });
 
-app.post('/api/vkid/cards', authRequired, (req, res) => {
+app.post('/api/svyazid/cards', authRequired, (req, res) => {
   const digits = String(req.body.number || '').replace(/\D/g, '');
   if (digits.length < 12) return res.status(400).json({ error: 'Введите корректный номер карты' });
   if ((req.user.cards || []).length >= 5) return res.status(400).json({ error: 'Максимум 5 карт' });
@@ -1774,13 +1774,13 @@ app.post('/api/vkid/cards', authRequired, (req, res) => {
   res.json(card);
 });
 
-app.delete('/api/vkid/cards/:id', authRequired, (req, res) => {
+app.delete('/api/svyazid/cards/:id', authRequired, (req, res) => {
   req.user.cards = (req.user.cards || []).filter((c) => c.id !== Number(req.params.id));
   save();
   res.json({ ok: true });
 });
 
-app.post('/api/vkid/payments/topup', authRequired, (req, res) => {
+app.post('/api/svyazid/payments/topup', authRequired, (req, res) => {
   const amount = Math.round(Number(req.body.amount));
   if (!amount || amount <= 0) return res.status(400).json({ error: 'Некорректная сумма' });
   const t = { id: nextId(), userId: req.user.id, title: 'Пополнение SVYAZ Pay', amount, createdAt: Date.now() };
@@ -1789,7 +1789,7 @@ app.post('/api/vkid/payments/topup', authRequired, (req, res) => {
   res.json(t);
 });
 
-app.post('/api/vkid/payments/pay', authRequired, (req, res) => {
+app.post('/api/svyazid/payments/pay', authRequired, (req, res) => {
   const amount = Math.round(Number(req.body.amount));
   const tx = get().transactions.filter((t) => t.userId === req.user.id);
   const balance = tx.reduce((s, t) => s + t.amount, 0);
@@ -1801,15 +1801,15 @@ app.post('/api/vkid/payments/pay', authRequired, (req, res) => {
   res.json(t);
 });
 
-app.get('/api/vkid/apps', authRequired, (req, res) => res.json(req.user.apps || []));
+app.get('/api/svyazid/apps', authRequired, (req, res) => res.json(req.user.apps || []));
 
-app.post('/api/vkid/apps/:name/disconnect', authRequired, (req, res) => {
+app.post('/api/svyazid/apps/:name/disconnect', authRequired, (req, res) => {
   req.user.apps = (req.user.apps || []).filter((a) => a.name !== req.params.name);
   save();
   res.json({ ok: true });
 });
 
-app.post('/api/vkid/apps/:name/connect', authRequired, (req, res) => {
+app.post('/api/svyazid/apps/:name/connect', authRequired, (req, res) => {
   if (!(req.user.apps || []).some((a) => a.name === req.params.name)) {
     req.user.apps = [...(req.user.apps || []), { name: req.params.name, connectedAt: Date.now() }];
     save();
@@ -1817,7 +1817,7 @@ app.post('/api/vkid/apps/:name/connect', authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/vkid/delete', authRequired, async (req, res) => {
+app.post('/api/svyazid/delete', authRequired, async (req, res) => {
   if (!(await bcrypt.compare(req.body.password || '', req.user.password)))
     return res.status(400).json({ error: 'Неверный пароль' });
   req.user.state = 'deleted';

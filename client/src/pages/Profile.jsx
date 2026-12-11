@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar';
 import Composer from '../components/Composer';
 import PostCard from '../components/PostCard';
 import Verified from '../components/Verified';
-import { IconGift, IconFlag } from '../components/icons';
+import { IconGift, IconFlag, IconPlus, IconCheck } from '../components/icons';
 import { DeletedProfilePage, BlockedProfilePage } from '../components/AccountGate';
 
 const calcAge = (b) => {
@@ -27,6 +27,7 @@ export default function Profile() {
   const [gifts, setGifts] = useState([]);
   const [giftModal, setGiftModal] = useState(false);
   const [catalog, setCatalog] = useState([]);
+  const [menuOpen, setMenuOpen] = useState(false);
   const isMe = Number(id) === me.id;
 
   const load = async () => {
@@ -66,6 +67,7 @@ export default function Profile() {
   };
 
   const reportUser = async () => {
+    setMenuOpen(false);
     const reason = window.prompt('Укажите причину жалобы на страницу:', '');
     if (reason === null) return;
     try {
@@ -83,16 +85,6 @@ export default function Profile() {
   };
 
   const age = calcAge(user.birthday);
-
-  const action = isMe ? null : user.isFriend ? (
-    <button className="btn btn--secondary" onClick={removeFriend}>У вас в друзьях · удалить</button>
-  ) : user.requestReceived ? (
-    <button className="btn" onClick={acceptFriend}>Принять заявку</button>
-  ) : user.requestSent ? (
-    <button className="btn btn--secondary" disabled>Заявка отправлена</button>
-  ) : (
-    <button className="btn" onClick={addFriend}>Добавить в друзья</button>
-  );
 
   const infoRows = [
     ['Полная информация', user.bio, null],
@@ -115,28 +107,59 @@ export default function Profile() {
     <div className="content">
       <div className="profile-cover">
         <div className="profile-cover__top" />
-        <div className="profile-cover__info">
-          <Avatar user={user} size={112} online={user.isOnline} />
-          <div style={{ flex: 1, paddingBottom: 8 }}>
-            <div className="profile-name">{user.fullName}{user.verified && <Verified size={20} />}</div>
-            {user.status && <div className="muted">{user.status}</div>}
-            <div className="muted" style={{ fontSize: 13 }}>
-              {user.isOnline ? 'онлайн' : user.lastSeen ? `был(а) ${timeAgo(user.lastSeen)} назад` : ''}
+        <div className="profile-head">
+          <div className="profile-head__avatar">
+            <Avatar user={user} size={128} online={user.isOnline} />
+          </div>
+          <div className="profile-head__main">
+            <div className="profile-name">{user.fullName}{user.verified && <Verified size={22} />}</div>
+            {user.status && <div className="profile-status">{user.status}</div>}
+            <div className="profile-lastseen">
+              {user.isOnline ? <><span className="online-dot" /> онлайн</> : user.lastSeen ? `был(а) ${timeAgo(user.lastSeen)} назад` : ''}
               {user.city ? ` · ${user.city}` : ''}
             </div>
+            <div className="profile-head__counters">
+              <div className="profile-counter"><b>{user.friendsCount}</b><span>друзей</span></div>
+              <div className="profile-counter"><b>{user.followersCount}</b><span>подписчиков</span></div>
+              <div className="profile-counter"><b>{gifts.length}</b><span>подарков</span></div>
+            </div>
           </div>
-          <div style={{ paddingBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {action}
-            {!isMe && <button className="btn btn--secondary" onClick={writeMessage}>Написать</button>}
-            {!isMe && <button className="btn btn--secondary" onClick={() => setGiftModal(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconGift size={15} /> Подарок</button>}
-            {!isMe && !user.iFollow && <button className="btn btn--secondary" onClick={follow}>Подписаться</button>}
-            {!isMe && user.iFollow && <button className="btn btn--secondary" onClick={unfollow}>Отписаться</button>}
-            {!isMe && (user.blockedByMe ? (
-              <button className="btn btn--secondary" onClick={unblockUser}>Разблокировать</button>
+          <div className="profile-head__actions">
+            {isMe ? (
+              <Link to="/settings" className="btn btn--secondary">Редактировать профиль</Link>
             ) : (
-              <button className="btn btn--secondary" onClick={blockUser}>Заблокировать</button>
-            ))}
-            {!isMe && <button className="btn btn--secondary" onClick={reportUser} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconFlag size={14} /> Пожаловаться</button>}
+              <>
+                {user.isFriend ? (
+                  <button className="btn btn--secondary" onClick={removeFriend}>У вас в друзьях</button>
+                ) : user.requestReceived ? (
+                  <button className="btn" onClick={acceptFriend}><IconCheck size={15} /> Принять заявку</button>
+                ) : user.requestSent ? (
+                  <button className="btn btn--secondary" disabled>Заявка отправлена</button>
+                ) : (
+                  <button className="btn" onClick={addFriend} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconPlus size={15} /> Добавить в друзья</button>
+                )}
+                {!user.blockedByMe && <button className="btn btn--secondary" onClick={writeMessage}>Написать</button>}
+                <button className="btn btn--secondary" onClick={() => setGiftModal(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><IconGift size={15} /> Подарок</button>
+                <div className="profile-menu">
+                  <button className="btn btn--secondary profile-menu__btn" onClick={() => setMenuOpen((v) => !v)}>⋯</button>
+                  {menuOpen && (
+                    <div className="dropdown profile-menu__drop">
+                      {user.iFollow ? (
+                        <button onClick={unfollow}>Отписаться</button>
+                      ) : (
+                        <button onClick={follow}>Подписаться</button>
+                      )}
+                      {user.blockedByMe ? (
+                        <button onClick={unblockUser}>Разблокировать</button>
+                      ) : (
+                        <button onClick={blockUser}>Заблокировать</button>
+                      )}
+                      <button onClick={reportUser}><IconFlag size={14} /> Пожаловаться</button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -163,12 +186,15 @@ export default function Profile() {
         <div className="card__header">Информация</div>
         <div className="card__body">
           {infoRows.length === 0 && !isMe && <span className="muted">Информация скрыта</span>}
-          {infoRows.map(([label, v, extra]) => (
-            <div key={label} style={{ marginBottom: 6 }}>
-              <span className="muted">{label}:</span> {extra || v}
-            </div>
-          ))}
-          {isMe && <Link to="/settings">Редактировать профиль</Link>}
+          {infoRows.length === 0 && isMe && <span className="muted">Заполните информацию о себе в настройках</span>}
+          <div className="profile-info">
+            {infoRows.map(([label, v, extra]) => (
+              <div className="profile-info__row" key={label}>
+                <div className="profile-info__label">{label}</div>
+                <div className="profile-info__value">{extra || v}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -198,9 +224,12 @@ export default function Profile() {
       {posts.length === 0 && <div className="card empty">Записей пока нет</div>}
 
       {giftModal && (
-        <div className="story-viewer" style={{ background: 'rgba(0,0,0,.4)' }} onClick={() => setGiftModal(false)}>
-          <div className="card" style={{ width: 460 }} onClick={(e) => e.stopPropagation()}>
-            <div className="card__header">Выберите подарок для {user.firstName}</div>
+        <div className="modal-overlay" onClick={() => setGiftModal(false)}>
+          <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal__head">
+              <h3>Выберите подарок для {user.firstName}</h3>
+              <button className="modal__close" onClick={() => setGiftModal(false)}>×</button>
+            </div>
             <div className="gifts-row">
               {catalog.map((g) => (
                 <div key={g.id} className="gift-card" onClick={() => sendGift(g.id)}>
