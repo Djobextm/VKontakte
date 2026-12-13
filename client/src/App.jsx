@@ -6,6 +6,7 @@ import { restoreKeys } from './crypto';
 
 import Header from './components/Header';
 import Sidenav from './components/Sidenav';
+import MobileNav from './components/MobileNav';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Feed from './pages/Feed';
@@ -166,6 +167,7 @@ export default function App() {
           </Routes>
         </div>
       )}
+      {me && !isVkId && <MobileNav />}
       {me && !isVkId && <PlayerBar />}
     </AppContext.Provider>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { usePlayer, toggle, next, prev, seek, setVolume } from '../player';
+import { usePlayer, toggle, next, prev, seek, setVolume, updateCurrentTrack } from '../player';
 import { api } from '../api';
 import { IconHeart, IconPlay, IconPause, IconPrev, IconNext, IconVolume, IconNote, IconLyrics, IconChevronDown } from './icons';
 import LyricsPanel from './LyricsPanel';
@@ -27,6 +27,12 @@ function coverGrad(id) {
   return GRADS[h % GRADS.length];
 }
 
+// Обложка большего размера для плеера (SoundCloud отдаёт миниатюры с суффиксом размера)
+function coverSrc(url, size = 't500x500') {
+  if (!url) return '';
+  return url.replace(/-(mini|badge|small|tiny|large|t\d+x\d+)\.jpg$/, `-${size}.jpg`);
+}
+
 // ---------- Плеер: мини-панель + полноэкранный режим, адаптив под телефон и ПК ----------
 export default function PlayerBar() {
   const { track, playing, currentTime, duration, volume } = usePlayer();
@@ -50,14 +56,26 @@ export default function PlayerBar() {
     };
   }, [full]);
 
+  // Синхронизация «нравится» с данными трека (при смене трека)
+  useEffect(() => {
+    setLiked(!!track?.liked);
+    setShowLyrics(false);
+  }, [track && track.id, track && track.url]);
+
   if (!track) return null;
 
   const like = async () => {
-    if (!track.dbId || likeBusy) return;
+    if (likeBusy) return;
     setLikeBusy(true);
     try {
-      const r = await api(`/audios/${track.dbId}/like`, { method: 'POST' });
+      const r = track.dbId
+        ? await api(`/audios/${track.dbId}/like`, { method: 'POST' })
+        : await api('/audios/like-url', {
+            method: 'POST',
+            body: { title: track.title, artist: track.artist, url: track.url, duration: track.duration || 0, cover: track.cover || '' },
+          });
       setLiked(r.liked);
+      updateCurrentTrack({ dbId: r.id, liked: r.liked });
     } catch (e) {}
     setLikeBusy(false);
   };
@@ -83,12 +101,11 @@ export default function PlayerBar() {
 
   const grad = coverGrad(track.id || track.url);
 
-  const likeBtn = (size) =>
-    track.dbId ? (
-      <button className={'playerbar__like' + (liked ? ' liked' : '')} onClick={like} title="Мне нравится">
-        <IconHeart liked={liked} size={size} />
-      </button>
-    ) : null;
+  const likeBtn = (size) => (
+    <button className={'playerbar__like' + (liked ? ' liked' : '')} onClick={like} title="Мне нравится">
+      <IconHeart liked={liked} size={size} />
+    </button>
+  );
 
   const lyricsBtn = (cls, size) => (
     <button
@@ -117,6 +134,9 @@ export default function PlayerBar() {
 
   const openFull = () => setFull(true);
 
+  const coverImg = (size) =>
+    track.cover ? <img className="playerbar__coverimg" src={coverSrc(track.cover, size)} alt="" /> : <IconNote />;
+
   return (
     <>
       {showLyrics && !full && (
@@ -134,7 +154,7 @@ export default function PlayerBar() {
             <button className="playerbar__open" onClick={openFull} title="Развернуть плеер">
               <span className="playerbar__cover" style={{ background: grad }}>
                 {playing && <span className="playerbar__cover-eq" />}
-                <IconNote />
+                {coverImg('t200x200')}
               </span>
             </button>
             <div className="playerbar__controls">
@@ -172,7 +192,7 @@ export default function PlayerBar() {
           </button>
           <div className="fullplayer__body">
             <div className="fullplayer__cover" style={{ background: grad }}>
-              <IconNote size={72} />
+              {coverImg('t500x500')}
             </div>
             <div className="fullplayer__meta">
               <b className="fullplayer__title">{track.title}</b>

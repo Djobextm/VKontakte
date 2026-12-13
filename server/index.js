@@ -1246,6 +1246,7 @@ app.post('/api/audios/:id/add', authRequired, (req, res) => {
     title: a.title,
     artist: a.artist,
     url: a.url,
+    cover: a.cover || '',
     authorId: req.user.id,
     addedBy: req.user.id,
     likes: [],
@@ -1336,7 +1337,7 @@ app.get('/api/audios/lyrics', authRequired, async (req, res) => {
 });
 
 app.post('/api/audios/add', authRequired, (req, res) => {
-  const { title, artist, url, genre, duration } = req.body || {};
+  const { title, artist, url, genre, duration, cover } = req.body || {};
   if (!url) return res.status(400).json({ error: 'Не указан трек' });
   const db = get();
   if (db.audios.some((a) => a.url === url && a.addedBy === req.user.id)) {
@@ -1349,6 +1350,7 @@ app.post('/api/audios/add', authRequired, (req, res) => {
     genre: genre || '',
     duration: Number(duration) || 0,
     url,
+    cover: cover || '',
     authorId: req.user.id,
     addedBy: req.user.id,
     likes: [],
@@ -1357,6 +1359,37 @@ app.post('/api/audios/add', authRequired, (req, res) => {
   db.audios.push(a);
   save();
   res.json({ ok: true, added: true, id: a.id });
+});
+
+// Лайк трека по ссылке (работает и для результатов поиска, ещё не добавленных в БД):
+// находит запись трека, а если её нет — создаёт её (как в VK: трек появляется в музыке) и лайкает.
+app.post('/api/audios/like-url', authRequired, (req, res) => {
+  const db = get();
+  const { title, artist, url, duration, cover } = req.body || {};
+  if (!url) return res.status(400).json({ error: 'Не указан трек' });
+  let a = db.audios.find((x) => x.url === url && x.addedBy === req.user.id) || db.audios.find((x) => x.url === url);
+  if (!a) {
+    a = {
+      id: nextId(),
+      title: title || 'Без названия',
+      artist: artist || 'Неизвестный исполнитель',
+      genre: '',
+      duration: Number(duration) || 0,
+      url,
+      cover: cover || '',
+      authorId: req.user.id,
+      addedBy: req.user.id,
+      likes: [],
+      createdAt: Date.now(),
+    };
+    db.audios.push(a);
+  }
+  a.likes = a.likes || [];
+  const i = a.likes.indexOf(req.user.id);
+  if (i === -1) a.likes.push(req.user.id);
+  else a.likes.splice(i, 1);
+  save();
+  res.json({ id: a.id, liked: i === -1, likesCount: a.likes.length });
 });
 
 // ---------- MUSIC (NewPipeExtractor) ----------

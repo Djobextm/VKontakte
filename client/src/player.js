@@ -45,6 +45,13 @@ async function attachSource(track) {
         track.duration = data.duration;
         state.duration = data.duration;
       }
+      if (data.cover && !track.cover) {
+        track.cover = data.cover;
+        if (state.track && state.track.url === track.url) {
+          state.track = { ...state.track, cover: data.cover };
+          emit();
+        }
+      }
     } catch (e) {
       state.playing = false;
       emit();
@@ -115,6 +122,13 @@ export function play(track, queue = []) {
   state.playing = false;
   emit();
   attachSource(track);
+}
+
+// Обновляет данные текущего трека (лайк, обложка и т.п.) во всех подписчиках
+export function updateCurrentTrack(patch) {
+  if (!state.track) return;
+  state.track = { ...state.track, ...patch };
+  emit();
 }
 
 export function toggle() {

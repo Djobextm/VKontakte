@@ -535,3 +535,11 @@ export function IconChevronDown({ size = 20, className = '' }) {
     </svg>
   );
 }
+
+export function IconMenu({ size = 18, className = '' }) {
+  return (
+    <svg {...base(size)} className={`ai ${className}`}>
+      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}

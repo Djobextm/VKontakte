@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { api } from '../api';
 import { usePlayer, play, useAudioDuration } from '../player';
 import { IconHeart, IconPlay, IconPause, IconPlus, IconTrash, IconNote, Equalizer } from '../components/icons';
@@ -104,9 +104,16 @@ export default function Music() {
     play({ ...t, id: t.id, url: t.url, dbId: t.dbId != null ? t.dbId : null }, queue);
   };
 
-  const like = async (id) => {
+  const like = async (t) => {
     try {
-      await api(`/audios/${id}/like`, { method: 'POST' });
+      if (t.dbId != null) {
+        await api(`/audios/${t.dbId}/like`, { method: 'POST' });
+      } else {
+        await api('/audios/like-url', {
+          method: 'POST',
+          body: { title: t.title, artist: t.artist, url: t.url, duration: t.duration || 0, cover: t.cover || '' },
+        });
+      }
       load();
     } catch (e) {}
   };
@@ -115,8 +122,7 @@ export default function Music() {
     try {
       await api('/audios/add', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: t.title, artist: t.artist, url: t.url, duration: t.duration || 0 }),
+        body: { title: t.title, artist: t.artist, url: t.url, duration: t.duration || 0, cover: t.cover || '' },
       });
       load();
     } catch (e) {}
@@ -153,23 +159,36 @@ export default function Music() {
   const shown = tab === 'mine' ? filter(mine) : tab === 'liked' ? filter(liked) : results;
   const shownQueue = shown.map((t) => ({ ...t, dbId: t.dbId != null ? t.dbId : null }));
 
-  const trackActions = (tr) =>
-    tr.dbId != null ? (
-      <>
-        <button
-          className={'track-act' + (tr.liked ? ' track-act--liked' : '')}
-          title="Мне нравится"
-          onClick={() => like(tr.id)}
-        >
-          <IconHeart liked={tr.liked} />
-        </button>
-        {tr.mine && (
+  // Панорама как в YouTube Music: 6 треков в колонке, свайп/стрелки — следующая колонка
+  const columns = useMemo(() => {
+    const cols = [];
+    for (let i = 0; i < shownQueue.length; i += 6) cols.push(shownQueue.slice(i, i + 6));
+    return cols;
+  }, [shownQueue]);
+  const carouselRef = useRef(null);
+  const scrollCarousel = (dir) => {
+    const el = carouselRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth, behavior: 'smooth' });
+  };
+
+  const trackActions = (tr) => (
+    <>
+      <button
+        className={'track-act' + (tr.liked ? ' track-act--liked' : '')}
+        title="Мне нравится"
+        onClick={() => like(tr)}
+      >
+        <IconHeart liked={tr.liked} />
+      </button>
+      {tr.dbId != null ? (
+        tr.mine && (
           <button className="track-act" title="Удалить" onClick={() => remove(tr.id)}><IconTrash /></button>
-        )}
-      </>
-    ) : (
-      <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
-    );
+        )
+      ) : (
+        <button className="track-act" title="Добавить себе" onClick={() => addToMine(tr)}><IconPlus /></button>
+      )}
+    </>
+  );
 
   return (
     <div className="music-page">
@@ -215,7 +234,7 @@ export default function Music() {
             ? 'Понравившихся треков пока нет.'
             : 'Ничего не найдено.'}
         </div>
-      ) : (
+      ) : tab ? (
         <div className="music-list">
           {shown.map((t) => (
             <TrackRow
@@ -228,6 +247,32 @@ export default function Music() {
               actions={trackActions}
             />
           ))}
+        </div>
+      ) : (
+        <div className="music-carousel-wrap">
+          <button className="music-carousel-arrow music-carousel-arrow--left" onClick={() => scrollCarousel(-1)} aria-label="Назад">
+            ‹
+          </button>
+          <div className="music-carousel" ref={carouselRef}>
+            {columns.map((col, ci) => (
+              <div className="music-carousel__col" key={ci}>
+                {col.map((t) => (
+                  <TrackRow
+                    key={t.id}
+                    track={t}
+                    queue={shownQueue}
+                    current={current}
+                    playing={playing}
+                    onPlay={(tr) => onPlay(tr, shownQueue)}
+                    actions={trackActions}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+          <button className="music-carousel-arrow music-carousel-arrow--right" onClick={() => scrollCarousel(1)} aria-label="Вперёд">
+            ›
+          </button>
         </div>
       )}
     </div>
